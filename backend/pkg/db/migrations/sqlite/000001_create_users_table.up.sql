@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS users (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+email TEXT UNIQUE NOT NULL,
+password TEXT NOT NULL,
+first_name TEXT NOT NULL,
+last_name TEXT NOT NULL,
+dob DATE NOT NULL,
+avatar TEXT,
+nickname TEXT,
+about_me TEXT,
+is_public INTEGER DEFAULT 1,
+created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
