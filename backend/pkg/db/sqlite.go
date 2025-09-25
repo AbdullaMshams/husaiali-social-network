@@ -1,0 +1,110 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/sqlite3"
+	"github.com/golang-migrate/migrate/v4/source/file"
+	_ "github.com/mattn/go-sqlite3"
+)
+
+var DB *sql.DB
+
+// Initialize sets up the database connection and runs migrations
+func Initialize(dbPath string, migrationPath string) error {
+	var err error
+
+	// Open SQLite connection
+	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
+	if err != nil {
+		return fmt.Errorf("failed to open database: %v", err)
+	}
+
+	// Test the connection
+	if err = DB.Ping(); err != nil {
+		return fmt.Errorf("failed to ping database: %v", err)
+	}
+
+	log.Println("✅ Database connection established")
+
+	// Run migrations
+	if err = runMigrations(migrationPath); err != nil {
+		return fmt.Errorf("failed to run migrations: %v", err)
+	}
+
+	log.Println("✅ Database migrations completed")
+	return nil
+}
+
+// runMigrations applies all pending database migrations
+func runMigrations(migrationPath string) error {
+	driver, err := sqlite3.WithInstance(DB, &sqlite3.Config{})
+	if err != nil {
+		return fmt.Errorf("could not create migration driver: %v", err)
+	}
+
+	fileSource, err := (&file.File{}).Open(migrationPath)
+	if err != nil {
+		return fmt.Errorf("could not open migration files: %v", err)
+	}
+
+	m, err := migrate.NewWithInstance("file", fileSource, "sqlite3", driver)
+	if err != nil {
+		return fmt.Errorf("could not create migrate instance: %v", err)
+	}
+
+	// Apply all up migrations
+	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+		return fmt.Errorf("could not apply migrations: %v", err)
+	}
+
+	log.Println("✅ All migrations applied successfully")
+	return nil
+}
+
+// Close closes the database connection
+func Close() error {
+	if DB != nil {
+		return DB.Close()
+	}
+	return nil
+}
+
+// Helper functions for common database operations
+
+// GetUserByID retrieves a user by their ID
+func GetUserByID(userID int) (*User, error) {
+	var user User
+	query := `
+		SELECT id, email, first_name, last_name, nickname, avatar, is_public, created_at
+		FROM users WHERE id = ?
+	`
+	err := DB.QueryRow(query, userID).Scan(
+		&user.ID, &user.Email, &user.FirstName, &user.LastName,
+		&user.Nickname, &user.Avatar, &user.IsPublic, &user.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// GetUserByEmail retrieves a user by their email
+func GetUserByEmail(email string) (*User, error) {
+	var user User
+	query := `
+		SELECT id, email, password, first_name, last_name, nickname, avatar, is_public, created_at
+		FROM users WHERE email = ?
+	`
+	err := DB.QueryRow(query, email).Scan(
+		&user.ID, &user.Email, &user.Password, &user.FirstName, &user.LastName,
+		&user.Nickname, &user.Avatar, &user.IsPublic, &user.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}

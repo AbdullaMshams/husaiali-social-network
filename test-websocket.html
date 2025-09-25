@@ -1,15 +1,47 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>WebSocket Test</title>
     <style>
-        body { font-family: Arial; padding: 20px; }
-        #messages { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; margin: 10px 0; }
-        .message { margin: 5px 0; padding: 5px; background: #f0f0f0; }
-        input { width: 300px; padding: 5px; }
-        button { padding: 5px 10px; margin: 5px; }
+        body {
+            font-family: Arial;
+            padding: 20px;
+        }
+        
+        #messages {
+            border: 1px solid #ccc;
+            height: 300px;
+            overflow-y: scroll;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        
+        .message {
+            margin: 5px 0;
+            padding: 5px;
+            background: #f0f0f0;
+        }
+        
+        input {
+            width: 300px;
+            padding: 5px;
+        }
+        
+        button {
+            padding: 5px 10px;
+            margin: 5px;
+        }
+
+        #typingIndicator {
+            font-style: italic;
+            color: #666;
+            height: 20px;
+            margin: 5px 0;
+        }
     </style>
 </head>
+
 <body>
     <h1>WebSocket Test for Your Social Network</h1>
 
@@ -20,6 +52,7 @@
     </div>
 
     <div id="messages"></div>
+    <div id="typingIndicator"></div>
 
     <div>
         <input type="text" id="messageInput" placeholder="Type a message...">
@@ -31,6 +64,10 @@
         const messages = document.getElementById('messages');
         const status = document.getElementById('status');
         const messageInput = document.getElementById('messageInput');
+        const typingIndicator = document.getElementById('typingIndicator');
+
+        let isTyping = false;
+        let typingTimeout = null;
 
         function addMessage(text) {
             const div = document.createElement('div');
@@ -40,18 +77,83 @@
             messages.scrollTop = messages.scrollHeight;
         }
 
+        function displayChatMessage(msgData, isHistory) {
+            const div = document.createElement('div');
+            div.className = 'message';
+
+            // Format timestamp - handle both formats (from history and live messages)
+            let timeStr = '';
+            if (msgData.timestamp) {
+                // From history (ISO format)
+                timeStr = new Date(msgData.timestamp).toLocaleTimeString();
+            } else if (msgData.TimeStamp) {
+                // From live messages
+                timeStr = new Date(msgData.TimeStamp + ' UTC').toLocaleTimeString();
+            } else {
+                timeStr = new Date().toLocaleTimeString();
+            }
+
+            // Add visual distinction for history vs live messages
+            const prefix = isHistory ? '📜' : '💬';
+            const sender = msgData.from || msgData.From || 'Unknown';
+
+            div.innerHTML = `
+                <span style="color: #666; font-size: 0.8em;">${timeStr}</span>
+                <span style="font-weight: bold; color: #0066cc;">User ${sender}:</span>
+                <span>${msgData.content || msgData.Content}</span>
+                ${isHistory ? '<span style="color: #999; font-size: 0.8em;"> (history)</span>' : ''}
+            `;
+
+            if (isHistory) {
+                div.style.backgroundColor = '#f8f8f8';
+            }
+
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
         function connect() {
-            ws = new WebSocket('ws://localhost:8080/ws');
+            ws = new WebSocket('ws://localhost:8082/ws');
 
             ws.onopen = function() {
                 status.textContent = 'Connected';
                 status.style.color = 'green';
                 addMessage('✅ Connected to WebSocket server');
+
+                // Join a test room
+                ws.send(JSON.stringify({
+                    type: "join_room",
+                    room: "test_room_1"
+                }));
+                addMessage('📝 Joined room: test_room_1');
             };
 
             ws.onmessage = function(event) {
                 const data = JSON.parse(event.data);
-                addMessage('📨 Received: ' + JSON.stringify(data));
+
+                if (data.type === 'typing_indicator') {
+                    if (data.is_typing) {
+                        typingIndicator.textContent = `User ${data.from} is typing...`;
+                    } else {
+                        typingIndicator.textContent = '';
+                    }
+                } else if (data.type === 'history') {
+                    // Display message history when joining room
+                    addMessage('📚 Loading chat history...');
+                    if (data.messages && data.messages.length > 0) {
+                        data.messages.forEach(msg => {
+                            displayChatMessage(msg, true); // true = isHistory
+                        });
+                    } else {
+                        addMessage('💬 No previous messages in this room');
+                    }
+                } else if (data.type === 'chat_message') {
+                    // Display new live message
+                    displayChatMessage(data, false); // false = not history
+                } else {
+                    // Other message types (like new_user, etc.)
+                    addMessage('📨 Received: ' + JSON.stringify(data));
+                }
             };
 
             ws.onclose = function() {
@@ -71,6 +173,18 @@
             }
         }
 
+        function sendTypingIndicator(typing) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            const message = {
+                type: "typing",
+                room: "test_room_1",
+                is_typing: typing
+            };
+
+            ws.send(JSON.stringify(message));
+        }
+
         function sendMessage() {
             if (!ws || ws.readyState !== WebSocket.OPEN) {
                 addMessage('❌ Not connected!');
@@ -80,14 +194,20 @@
             const content = messageInput.value.trim();
             if (!content) return;
 
+            // Stop typing indicator when sending message
+            if (isTyping) {
+                sendTypingIndicator(false);
+                isTyping = false;
+            }
+
             const message = {
-                type: "message",
-                to: 2,  // Dummy recipient
+                type: "chat_message",
+                room: "test_room_1",
                 content: content
             };
 
             ws.send(JSON.stringify(message));
-            addMessage('📤 Sent: ' + content);
+            addMessage('📤 Sent to room: ' + content);
             messageInput.value = '';
         }
 
@@ -97,6 +217,29 @@
                 sendMessage();
             }
         });
+
+        // Typing indicator logic
+        messageInput.addEventListener('input', function() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            // Start typing indicator
+            if (!isTyping) {
+                isTyping = true;
+                sendTypingIndicator(true);
+                addMessage('⌨️ Started typing');
+            }
+
+            // Reset the timeout
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => {
+                if (isTyping) {
+                    isTyping = false;
+                    sendTypingIndicator(false);
+                    addMessage('⏸️ Stopped typing');
+                }
+            }, 2000); // Stop typing after 2 seconds of inactivity
+        });
     </script>
 </body>
+
 </html>
