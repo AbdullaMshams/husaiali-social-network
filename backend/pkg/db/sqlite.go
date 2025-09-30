@@ -17,11 +17,19 @@ var DB *sql.DB
 func Initialize(dbPath string, migrationPath string) error {
 	var err error
 
-	// Open SQLite connection
-	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
+	// Open SQLite connection with settings for concurrent access
+	// _busy_timeout: wait up to 5000ms if database is locked
+	// _journal_mode=WAL: Write-Ahead Logging for better concurrency
+	// _foreign_keys=on: enable foreign key constraints
+	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL")
 	if err != nil {
 		return fmt.Errorf("failed to open database: %v", err)
 	}
+
+	// Configure connection pool for concurrent WebSocket connections
+	DB.SetMaxOpenConns(25)  // Maximum 25 open connections
+	DB.SetMaxIdleConns(5)   // Keep 5 idle connections
+	DB.SetConnMaxLifetime(0) // Connections never expire
 
 	// Test the connection
 	if err = DB.Ping(); err != nil {

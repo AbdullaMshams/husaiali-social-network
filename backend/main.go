@@ -2,18 +2,21 @@
 package main
 
 import (
+	"database/sql"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"social-network-backend/backend/controllers"
+	"social-network-backend/backend/models"
 	"social-network-backend/backend/pkg/db"
 )
 
 func main() {
 	// Initialize database
 	dbPath := "./social-network.db"
-	migrationPath := "file://backend/pkg/db/migrations/sqlite"
+	migrationPath := "file://pkg/db/migrations/sqlite"
 
 	if err := db.Initialize(dbPath, migrationPath); err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
@@ -37,11 +40,19 @@ func main() {
 		log.Printf("Warning: Failed to seed test users: %v", err)
 	}
 
+	// DISABLE message saver worker for testing
+	// StartMessageSaver()
+
 	// Routes - Simple MVC structure
 	http.HandleFunc("/", handleHome)
-	http.HandleFunc("/api/login", controllers.HandleLogin)
-	http.HandleFunc("/api/users", controllers.HandleGetUsers)
-	http.HandleFunc("/ws", HandleWS) // Use original WebSocket function
+	http.HandleFunc("/api/login", controllers.HandleLogin(db.DB))
+	http.HandleFunc("/api/users", controllers.HandleGetUsers(db.DB))
+	http.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
+		handleGetGroups(w, r, db.DB) // Get available groups
+	})
+	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		HandleWS(w, r, db.DB) // Pass database connection
+	})
 
 	log.Println("🚀 Server starting on :8082")
 	log.Println("📝 Available endpoints:")
@@ -70,4 +81,24 @@ func handleHome(w http.ResponseWriter, r *http.Request) {
 	<p>Database: Connected ✅</p>
 	`
 	w.Write([]byte(html))
+}
+
+// handleGetGroups returns available groups for the user to choose from
+func handleGetGroups(w http.ResponseWriter, r *http.Request, database *sql.DB) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Content-Type", "application/json")
+
+	if r.Method != "GET" {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	groups, err := models.GetAllGroups(database)
+	if err != nil {
+		log.Printf("Error fetching groups: %v", err)
+		http.Error(w, "Failed to fetch groups", http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(groups)
 }

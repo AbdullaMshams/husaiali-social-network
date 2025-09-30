@@ -1,10 +1,13 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"log"
 	"math/rand"
 	"net/http"
+	"social-network-backend/backend/models"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,27 +42,15 @@ type OutgoingMessage struct {
 	Room      string `json:"room,omitempty"`
 }
 
-// StoredMessage used for history (exported fields so JSON marshals)
-type StoredMessage struct {
-	Content   string `json:"content"`
-	From      int    `json:"from"`
-	Room      string `json:"room"`
-	Timestamp string `json:"timestamp"`
-}
-
-const MaxMessagesPerRoom = 10
 
 var (
 	Clients      = make(map[int]*websocket.Conn)
 	ClientsMutex = &sync.Mutex{}
 
-	RoomMessages   = make(map[string][]StoredMessage)
-	roomMessagesMu sync.RWMutex
-
 	Rooms = make(map[string]map[int]bool)
 )
 
-func HandleWS(w http.ResponseWriter, r *http.Request) {
+func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	// 1. Upgrade connection
 	conn, err := upgrader.Upgrade(w, r, nil)
@@ -70,8 +61,16 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	dummyUserID := rand.Intn(1000) + 1 // Generate random user ID for testing
-	log.Printf("New user connected with ID: %d", dummyUserID)
+	// Use real database user IDs (1-4 for Alice, Bob, Carol, David)
+	dummyUserID := (rand.Intn(4)) + 1 // Will assign ID 1, 2, 3, or 4
+
+	// Get user info from database (passed as parameter)
+	user, err := models.GetUserByID(db, dummyUserID)
+	if err != nil {
+		log.Printf("User ID %d connected (user data not found: %v)", dummyUserID, err)
+	} else {
+		log.Printf("User %s %s (ID: %d) connected via WebSocket", user.FirstName, user.LastName, dummyUserID)
+	}
 
 	// 2. Add client to map FIRST
 	ClientsMutex.Lock()
@@ -110,22 +109,26 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 
 	//5. READ LOOP
 	for {
+		log.Printf("📖 User %d waiting for next message...", dummyUserID)
 		_, msgBytes, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("Unexpected close error: %v", err)
 			} else {
-				log.Printf("WebSocket read error for user %d: %v", "after db add userID", err)
+				log.Printf("WebSocket read error for user %d: %v", dummyUserID, err)
 			}
 			break
-
 		}
+		log.Printf("📖 User %d received %d bytes", dummyUserID, len(msgBytes))
 
 		var IncomingMessage IncomingMessage
 		if err := json.Unmarshal(msgBytes, &IncomingMessage); err != nil {
 			log.Printf("Error decoding incoming message: %v", err)
+			log.Printf("Raw message: %s", string(msgBytes))
 			continue
 		}
+
+		log.Printf("📨 Received message type: %s from user %d", IncomingMessage.Type, dummyUserID)
 
 		//MESSAGES TYPES FOR TESTING
 		switch IncomingMessage.Type {
@@ -149,8 +152,10 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 			ClientsMutex.Unlock()
 
 		case "typing":
+			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", dummyUserID, IncomingMessage.Room, IncomingMessage.IsTyping)
 			ClientsMutex.Lock()
 			if members, ok := Rooms[IncomingMessage.Room]; ok {
+				log.Printf("🏠 Room %s has %d members for typing indicator", IncomingMessage.Room, len(members))
 				for memberID := range members {
 					if memberID == dummyUserID {
 						continue
@@ -164,30 +169,26 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 							IsTyping: IncomingMessage.IsTyping,
 						}
 						responseJSON, _ := json.Marshal(outgoing)
-						conn.WriteMessage(websocket.TextMessage, responseJSON)
+						err := conn.WriteMessage(websocket.TextMessage, responseJSON)
+						if err != nil {
+							log.Printf("❌ Failed to send typing indicator to user %d: %v", memberID, err)
+							delete(Clients, memberID)
+						}
 					}
 				}
+			} else {
+				log.Printf("❌ Room %s not found for typing indicator", IncomingMessage.Room)
 			}
 			ClientsMutex.Unlock()
 		case "join_room":
 			ClientsMutex.Lock()
 			JoinRoom(dummyUserID, IncomingMessage.Room)
-			if conn, ok := Clients[dummyUserID]; ok {
-				history := getRecentMessages(IncomingMessage.Room)
-
-				payload := struct {
-					Type     string          `json:"type"`
-					Room     string          `json:"room"`
-					Messages []StoredMessage `json:"messages"`
-				}{
-					Type:     "history",
-					Room:     IncomingMessage.Room,
-					Messages: history,
-				}
-				responseJSON, _ := json.Marshal(payload)
-				conn.WriteMessage(websocket.TextMessage, responseJSON)
-			}
 			ClientsMutex.Unlock()
+
+			// Send chat history from database when joining room
+			if conn, ok := Clients[dummyUserID]; ok {
+				sendChatHistory(db, conn, IncomingMessage.Room, dummyUserID)
+			}
 
 		case "leave_room":
 			ClientsMutex.Lock()
@@ -195,37 +196,10 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 			ClientsMutex.Unlock()
 
 		case "chat_message":
-			ClientsMutex.Lock()
-			if members, ok := Rooms[IncomingMessage.Room]; ok {
-				for memberID := range members {
-					if memberID == dummyUserID {
-						continue
-					}
-					if conn, ok := Clients[memberID]; ok {
-						outgoing := OutgoingMessage{
-							Type:      "chat_message",
-							Content:   IncomingMessage.Content,
-							From:      dummyUserID,
-							Room:      IncomingMessage.Room,
-							TimeStamp: time.Now().Format("2006-01-02 15:04:05"),
-						}
-						responseJSON, _ := json.Marshal(outgoing)
-						conn.WriteMessage(websocket.TextMessage, responseJSON)
-					}
-				}
-
-				// Store message only if room exists
-				stored := StoredMessage{
-					Content:   IncomingMessage.Content,
-					From:      dummyUserID,
-					Room:      IncomingMessage.Room,
-					Timestamp: time.Now().UTC().Format(time.RFC3339),
-				}
-				addMessageToRoom(stored)
-			}
-			ClientsMutex.Unlock()
+			processMessage(db, dummyUserID, IncomingMessage)
 		}
 
+		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
 	}
 }
 
@@ -248,32 +222,148 @@ func LeaveRoom(userID int, room string) {
 	}
 }
 
-// store new message
-func addMessageToRoom(m StoredMessage) {
-	roomMessagesMu.Lock()
-	defer roomMessagesMu.Unlock()
 
-	msgs := RoomMessages[m.Room]
-	msgs = append(msgs, m)
+// processMessage handles saving and broadcasting messages for both group and private chats
+func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
+	var messageID int64
+	var timestamp string
+	var err error
 
-	if len(msgs) > MaxMessagesPerRoom {
-		msgs = msgs[len(msgs)-MaxMessagesPerRoom:]
+	// Determine message type based on room name
+	if strings.HasPrefix(msg.Room, "group_") {
+		// Group message: extract group ID from room name like "group_1"
+		groupID := 1 // Default group
+		if msg.Room == "group_1" {
+			groupID = 1
+		}
+		// Add more group parsing logic here if needed
+
+		// Save to group_messages table
+		messageID, timestamp, err = models.SaveGroupMessage(db, groupID, senderID, msg.Content)
+		if err != nil {
+			log.Printf("❌ Error saving group message: %v", err)
+			return
+		}
+		log.Printf("✅ Saved group message to group %d", groupID)
+
+	} else if strings.HasPrefix(msg.Room, "private_") {
+		// Private message: extract receiver ID from room name like "private_1_2"
+		receiverID := msg.To
+		if receiverID == 0 {
+			receiverID = 2 // Default for testing
+		}
+
+		// Save to private_messages table
+		err = models.SaveMessage(db, senderID, receiverID, msg.Content)
+		if err != nil {
+			log.Printf("❌ Error saving private message: %v", err)
+			return
+		}
+		// For private messages, create a simple ID and timestamp
+		messageID = int64(senderID*1000 + receiverID) // Simple ID generation
+		timestamp = time.Now().Format("2006-01-02 15:04:05")
+		log.Printf("✅ Saved private message from user %d to user %d", senderID, receiverID)
+
+	} else {
+		log.Printf("❌ Unknown room type: %s", msg.Room)
+		return
 	}
 
-	RoomMessages[m.Room] = msgs
+	// Create outgoing message
+	outgoing := OutgoingMessage{
+		Type:      "chat_message",
+		MessageID: messageID,
+		From:      senderID,
+		To:        msg.To,
+		Content:   msg.Content,
+		TimeStamp: timestamp,
+	}
+
+	// Broadcast to room members (including sender)
+	ClientsMutex.Lock()
+	if members, ok := Rooms[msg.Room]; ok {
+		msgBytes, _ := json.Marshal(outgoing)
+		for memberID := range members {
+			if conn, exists := Clients[memberID]; exists {
+				err := conn.WriteMessage(websocket.TextMessage, msgBytes)
+				if err != nil {
+					log.Printf("❌ Failed to send message to user %d: %v", memberID, err)
+					delete(Clients, memberID)
+				} else {
+					log.Printf("📤 Message sent to user %d in room %s", memberID, msg.Room)
+				}
+			}
+		}
+		log.Printf("✅ Message broadcasted to %d members in room %s", len(members), msg.Room)
+	} else {
+		log.Printf("❌ Room %s not found for broadcasting", msg.Room)
+	}
+	ClientsMutex.Unlock()
+
+	log.Printf("✅ Message processed: '%s' from user %d (ID: %d)", msg.Content, senderID, messageID)
 }
 
-// fetch last messages safely for a client
-func getRecentMessages(room string) []StoredMessage {
-	roomMessagesMu.RLock()
-	defer roomMessagesMu.RUnlock()
+// sendChatHistory fetches and sends recent messages from database when user joins room
+func sendChatHistory(db *sql.DB, conn *websocket.Conn, room string, userID int) {
+	var messages []models.Message
+	var err error
 
-	msgs := RoomMessages[room]
-	if len(msgs) == 0 {
-		return nil
+	// Determine room type and fetch appropriate history
+	if room == "group_1" {
+		// Group chat history
+		messages, err = models.GetGroupChatHistory(db, 1, 20)
+		if err != nil {
+			log.Printf("❌ Failed to fetch group chat history: %v", err)
+			return
+		}
+	} else if strings.HasPrefix(room, "private_") {
+		// Parse private room name like "private_1_2" to get both user IDs
+		// For now, assume it's private chat with user 2 (you can implement proper parsing later)
+		otherUserID := 2
+		if userID == 2 {
+			otherUserID = 1
+		}
+
+		messages, err = models.GetPrivateChatHistory(db, userID, otherUserID, 20)
+		if err != nil {
+			log.Printf("❌ Failed to fetch private chat history: %v", err)
+			return
+		}
+	} else {
+		log.Printf("⚠️ Unknown room type: %s", room)
+		return
 	}
 
-	copyMsgs := make([]StoredMessage, len(msgs))
-	copy(copyMsgs, msgs)
-	return copyMsgs
+	// Convert models.Message to OutgoingMessage format
+	var outgoingMessages []OutgoingMessage
+	for _, msg := range messages {
+		outgoing := OutgoingMessage{
+			Type:      "chat_message",
+			MessageID: int64(msg.MessageID),
+			From:      msg.From,
+			To:        msg.To,
+			Content:   msg.Content,
+			TimeStamp: msg.Timestamp,
+		}
+		outgoingMessages = append(outgoingMessages, outgoing)
+	}
+
+	// Send history payload
+	payload := struct {
+		Type     string            `json:"type"`
+		Room     string            `json:"room"`
+		Messages []OutgoingMessage `json:"messages"`
+	}{
+		Type:     "history",
+		Room:     room,
+		Messages: outgoingMessages,
+	}
+
+	responseJSON, _ := json.Marshal(payload)
+	err = conn.WriteMessage(websocket.TextMessage, responseJSON)
+	if err != nil {
+		log.Printf("❌ Failed to send chat history: %v", err)
+	} else {
+		log.Printf("✅ Sent %d chat history messages to user for room %s", len(outgoingMessages), room)
+	}
 }

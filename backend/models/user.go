@@ -1,29 +1,29 @@
 package models
 
 import (
-	"social-network-backend/backend/pkg/db"
+	"database/sql"
 	"time"
 )
 
 // User represents a user
 type User struct {
-	ID        int    `json:"id"`
-	Email     string `json:"email"`
-	Password  string `json:"-"` // Don't send password to frontend
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name"`
-	Nickname  string `json:"nickname"`
-	IsPublic  bool   `json:"is_public"`
+	ID        int       `json:"id"`
+	Email     string    `json:"email"`
+	Password  string    `json:"-"` // Don't send password to frontend
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Nickname  string    `json:"nickname"`
+	IsPublic  bool      `json:"is_public"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
 // GetUserByID gets user from database by ID
-func GetUserByID(userID int) (*User, error) {
+func GetUserByID(database *sql.DB, userID int) (*User, error) {
 	var user User
 	query := `SELECT id, email, first_name, last_name, nickname, is_public, created_at
 			  FROM users WHERE id = ?`
 
-	err := db.DB.QueryRow(query, userID).Scan(
+	err := database.QueryRow(query, userID).Scan(
 		&user.ID, &user.Email, &user.FirstName, &user.LastName,
 		&user.Nickname, &user.IsPublic, &user.CreatedAt,
 	)
@@ -34,12 +34,12 @@ func GetUserByID(userID int) (*User, error) {
 }
 
 // GetUserByEmail gets user by email (for login)
-func GetUserByEmail(email string) (*User, error) {
+func GetUserByEmail(database *sql.DB, email string) (*User, error) {
 	var user User
 	query := `SELECT id, email, password, first_name, last_name, nickname, is_public, created_at
 			  FROM users WHERE email = ?`
 
-	err := db.DB.QueryRow(query, email).Scan(
+	err := database.QueryRow(query, email).Scan(
 		&user.ID, &user.Email, &user.Password, &user.FirstName, &user.LastName,
 		&user.Nickname, &user.IsPublic, &user.CreatedAt,
 	)
@@ -50,11 +50,11 @@ func GetUserByEmail(email string) (*User, error) {
 }
 
 // GetAllUsers gets all users (for testing)
-func GetAllUsers() ([]User, error) {
+func GetAllUsers(database *sql.DB) ([]User, error) {
 	query := `SELECT id, email, first_name, last_name, nickname, is_public, created_at
 			  FROM users ORDER BY created_at DESC`
 
-	rows, err := db.DB.Query(query)
+	rows, err := database.Query(query)
 	if err != nil {
 		return nil, err
 	}
