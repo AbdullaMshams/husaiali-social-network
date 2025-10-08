@@ -4,7 +4,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	_ "github.com/mattn/go-sqlite3"
+	
+	_ "github.com/mattn/go-sqlite3" // SQLite driver
 )
 
 func main() {

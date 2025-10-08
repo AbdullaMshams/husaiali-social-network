@@ -13,7 +13,7 @@ import (
 func main() {
 	// Initialize database
 	dbPath := "./social-network.db"
-	migrationPath := "file://backend/pkg/db/migrations/sqlite"
+	migrationPath := "../backend/pkg/db/migrations/sqlite"
 
 	if err := db.Initialize(dbPath, migrationPath); err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
