@@ -3,7 +3,7 @@ package controllers
 import (
 	"encoding/json"
 	"net/http"
-	"social-network-backend/backend/models"
+	"social-network-backend/backend/pkg/models"
 )
 
 // LoginRequest represents login data from frontend

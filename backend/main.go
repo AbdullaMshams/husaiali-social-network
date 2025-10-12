@@ -37,11 +37,13 @@ func main() {
 		log.Printf("Warning: Failed to seed test users: %v", err)
 	}
 
+	//create routes file
 	// Routes - Simple MVC structure
 	http.HandleFunc("/", handleHome)
 	http.HandleFunc("/api/login", controllers.HandleLogin)
 	http.HandleFunc("/api/users", controllers.HandleGetUsers)
 	http.HandleFunc("/ws", HandleWS) // Use original WebSocket function
+	//handle follow routes
 
 	log.Println("🚀 Server starting on :8082")
 	log.Println("📝 Available endpoints:")
