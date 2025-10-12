@@ -115,7 +115,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request) {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("Unexpected close error: %v", err)
 			} else {
-				log.Printf("WebSocket read error for user %d: %v", "after db add userID", err)
+				log.Printf("WebSocket read error for user %v: %v", "after db add userID", err)
 			}
 			break
 
