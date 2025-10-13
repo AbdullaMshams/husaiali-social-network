@@ -79,36 +79,6 @@ func GetGroupChatHistory(database *sql.DB, groupID int, limit int) ([]Message, e
 	return messages, nil
 }
 
-// Group represents a chat group
-type Group struct {
-	ID          int    `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-}
-
-// GetAllGroups fetches all available groups for the user to choose from
-func GetAllGroups(database *sql.DB) ([]Group, error) {
-	query := `SELECT id, title, description FROM groups ORDER BY id`
-
-	rows, err := database.Query(query)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var groups []Group
-	for rows.Next() {
-		var group Group
-		err := rows.Scan(&group.ID, &group.Title, &group.Description)
-		if err != nil {
-			return nil, err
-		}
-		groups = append(groups, group)
-	}
-
-	return groups, nil
-}
-
 // GetPrivateChatHistory fetches recent messages from a private chat
 func GetPrivateChatHistory(database *sql.DB, userID1, userID2 int, limit int) ([]Message, error) {
 	query := `
