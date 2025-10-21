@@ -14,29 +14,34 @@ import (
 var DB *sql.DB
 
 // Initialize sets up the database connection and runs migrations
-func Initialize(dbPath string, migrationPath string) error {
-	var err error
+func Initialize(dbPath string, migrationPath string) (*sql.DB, error) { 
+    var err error
 
-	// Open SQLite connection
-	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
-	if err != nil {
-		return fmt.Errorf("failed to open database: %v", err)
-	}
+    // Open SQLite connection
+    DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
+    if err != nil {
+        // Return nil for the DB connection, and the error
+        return nil, fmt.Errorf("failed to open database: %v", err) 
+    }
 
-	// Test the connection
-	if err = DB.Ping(); err != nil {
-		return fmt.Errorf("failed to ping database: %v", err)
-	}
+    // Test the connection
+    if err = DB.Ping(); err != nil {
+        // Return nil for the DB connection, and the error
+        return nil, fmt.Errorf("failed to ping database: %v", err)
+    }
 
-	log.Println("✅ Database connection established")
+    log.Println("✅ Database connection established")
 
-	// Run migrations
-	if err = runMigrations(migrationPath); err != nil {
-		return fmt.Errorf("failed to run migrations: %v", err)
-	}
+    // Run migrations
+    if err = runMigrations(migrationPath); err != nil {
+        // Return nil for the DB connection, and the error
+        return nil, fmt.Errorf("failed to run migrations: %v", err)
+    }
 
-	log.Println("✅ Database migrations completed")
-	return nil
+    log.Println("✅ Database migrations completed")
+    
+    // RETURN the established connection along with nil error
+    return DB, nil 
 }
 
 // runMigrations applies all pending database migrations

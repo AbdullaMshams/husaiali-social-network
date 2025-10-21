@@ -1,0 +1,78 @@
+interface ApiResponse {
+  message : string;
+}
+
+interface Credentials {
+  email:string;
+  password: string;
+}
+export interface RegistrationData extends Credentials {
+    firstName: string;
+    lastName: string;
+    dateOfBirth: string;
+    nickname?: string; // Optional
+    aboutMe?: string; // Optional
+    avatar?: string; //optional too
+}
+
+
+export async function loginUser(credentials: Credentials): Promise<ApiResponse> {
+    const url = 'http://localhost:8082/api/login';
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type' : 'application/json',
+      },
+      body: JSON.stringify(credentials),
+    });
+
+    const data = await response.json();
+
+    if(!response.ok){
+      throw new Error(data.message || "Login failed due to network or server error.")
+    }
+
+    return data
+}
+
+export async function logoutUser(): Promise<ApiResponse> {
+  const url = 'http://localhost:8082/api/logout';
+
+  const response = await fetch(url, {
+    method: 'POST', // 1. Matches your Go handler method check
+    // No headers or body needed; the browser automatically sends the cookie
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Logout failed on the server.');
+  }
+
+  // CRITICAL NOTE: The backend's ClearCookie function runs, which instructs the 
+  // browser to DELETE the cookie, completing the logout process.
+
+  return data;
+}
+
+
+export async function registerUser(userData: RegistrationData): Promise<ApiResponse> {
+  const url = 'http://localhost:8082/api/register';
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(userData), // Sends all required registration data
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Registration failed due to server error.');
+  }
+
+  return data;
+}
