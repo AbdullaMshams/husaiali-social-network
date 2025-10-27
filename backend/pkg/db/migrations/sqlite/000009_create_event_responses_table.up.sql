@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS event_responses (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
+id INTEGER PRIMARY KEY,
 event_id INTEGER NOT NULL,
 user_id INTEGER NOT NULL,
 response TEXT NOT NULL, -- going, not_going, maybe

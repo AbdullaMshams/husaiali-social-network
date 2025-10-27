@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS notifications (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
+id INTEGER PRIMARY KEY,
 user_id INTEGER NOT NULL, -- who receives
 actor_id INTEGER, -- who triggered it (nullable)
 type TEXT NOT NULL, -- e.g., follow_request, group_invite, event_created

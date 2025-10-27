@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS follows (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
+id INTEGER PRIMARY KEY,
 follower_id INTEGER NOT NULL,
 followed_id INTEGER NOT NULL,
 status TEXT NOT NULL DEFAULT 'pending', -- pending, accepted, declined

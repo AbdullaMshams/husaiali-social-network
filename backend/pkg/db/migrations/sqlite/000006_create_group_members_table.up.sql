@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS group_members (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
+id INTEGER PRIMARY KEY,
 group_id INTEGER NOT NULL,
 user_id INTEGER NOT NULL,
 role TEXT NOT NULL DEFAULT 'member', -- member, admin, owner
