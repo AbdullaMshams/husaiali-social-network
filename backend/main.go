@@ -47,6 +47,7 @@ func main() {
 	router.HandleFunc("/api/register", authHandler.RegisterHandler)
 	router.HandleFunc("/api/login", authHandler.LoginHandler)
 	router.HandleFunc("/api/logout", authHandler.LogoutHandler)
+	router.HandleFunc("/api/session", authHandler.GetSessionUser)
 
 	// Other/Placeholder Routes
 	router.HandleFunc("/", handleHome)

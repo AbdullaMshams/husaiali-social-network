@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button"
 // Import your API service
 import { loginUser, registerUser, RegistrationData } from "@/lib/api/auth" 
 
+import { useAuth } from "@/context/AuthContext";
+
 type AuthType = 'login' | 'register';
 
 interface AuthFormProps {
@@ -29,6 +31,8 @@ export default function AuthForm({ type }: AuthFormProps) {
   const [lastName, setLastName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [avatar, setAvatar] = useState(''); 
+  //session checker
+  const {checkSession} = useAuth()
   
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +46,7 @@ export default function AuthForm({ type }: AuthFormProps) {
     try {
       if (isLogin) {
         await loginUser({ email, password });
+        await checkSession();
         router.push('/'); 
       } else {
         const userData: RegistrationData = {
@@ -62,7 +67,7 @@ export default function AuthForm({ type }: AuthFormProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [email, password, firstName, lastName, dateOfBirth, avatar, isLogin, router]); 
+  }, [email, password, firstName, lastName, dateOfBirth, avatar, isLogin, router, checkSession]); 
 
 
   return (

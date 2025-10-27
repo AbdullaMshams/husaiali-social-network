@@ -118,6 +118,61 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
     json.NewEncoder(w).Encode(map[string]string{"message": "Login successful"})
 }
 
+func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+        return
+	}
+
+	sessionId, err := session.GetSessionIDFromRequest(r)
+	if err != nil {
+		http.Error(w, "Not authenticated", http.StatusUnauthorized)
+	}
+
+	sess, err := models.GetSessionByUUID(h.DB, sessionId)
+	if err == sql.ErrNoRows {
+		session.ClearCookie(w)
+        http.Error(w, "Session expired or invalid", http.StatusUnauthorized)
+        return
+    } else if err != nil {
+        log.Printf("DB error on session lookup: %v", err)
+        http.Error(w, "Server error during validation", http.StatusInternalServerError)
+        return
+    }
+
+	user, err := models.GetUserByID(h.DB, sess.UserID)
+	if err != nil {
+		log.Printf("DB error on user lookup for session: %v", err)
+        http.Error(w, "User not found", http.StatusNotFound)
+        return
+	}
+
+w.Header().Set("Content-Type", "application/json")
+json.NewEncoder(w).Encode(map[string]interface{}{
+	"id": user.ID,
+	"email" : user.Email,
+	"firstName" : user.FirstName,
+})
+
+}
+
+// func (h *AuthHandler) SessionGetHandler(w http.ResponseWriter, r *http.Request) {
+// 	userID, ok := r.Context().Value("userID").(int64)
+// 	if !ok || userID == 0 {
+// 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+// 		return
+// 	}
+
+// 	user, err := models.GetUserByID(userID)
+// 	if err != nil {
+// 		http.Error(w, "User not found", http.StatusInternalServerError)
+// 		return
+// 	}
+
+// 	w.Header().Set("Content-Type", "application/json")
+// 	json.NewEncoder(w).Encode(user)
+// }
+
 
 func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
     if r.Method != http.MethodPost {

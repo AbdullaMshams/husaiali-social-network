@@ -24,6 +24,7 @@ export async function loginUser(credentials: Credentials): Promise<ApiResponse> 
       headers: {
         'Content-Type' : 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(credentials),
     });
 
@@ -41,6 +42,7 @@ export async function logoutUser(): Promise<ApiResponse> {
 
   const response = await fetch(url, {
     method: 'POST', // 1. Matches your Go handler method check
+    credentials: 'include',
     // No headers or body needed; the browser automatically sends the cookie
   });
 
@@ -65,6 +67,7 @@ export async function registerUser(userData: RegistrationData): Promise<ApiRespo
     headers: {
       'Content-Type': 'application/json',
     },
+    credentials: 'include',
     body: JSON.stringify(userData), // Sends all required registration data
   });
 
