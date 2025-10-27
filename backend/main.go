@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"social-network-backend/backend/controllers"
 	"social-network-backend/backend/models"
 	"social-network-backend/backend/pkg/db"
@@ -88,6 +91,77 @@ func main() {
 	// http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 	// 	HandleWS(w, r, db.DB) // Pass database connection
 	// })
+
+	// Static file server for uploads (serve backend/uploads at /uploads)
+	uploadsDir := filepath.Join(".", "uploads")
+	if _, err := os.Stat(uploadsDir); os.IsNotExist(err) {
+		_ = os.MkdirAll(uploadsDir, 0o755)
+	}
+	http.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
+
+	// Posts API
+	http.HandleFunc("/api/posts", controllers.HandleCreatePost)        // POST only
+	http.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)      // GET
+	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) { // nested routes
+		// /api/posts/:id and /api/posts/:id/comments
+		// Simple switch based on path suffix
+		if r.URL.Path == "/api/posts" { // let the previous handler take it
+			controllers.HandleCreatePost(w, r)
+			return
+		}
+		if filepath.Base(r.URL.Path) == "comments" {
+			if r.Method == http.MethodPost {
+				controllers.HandleAddComment(w, r)
+				return
+			}
+			controllers.HandleListComments(w, r)
+			return
+		}
+		controllers.HandleGetPost(w, r)
+	})
+
+	// User posts
+	http.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
+		// /api/users/:id/posts
+		if filepath.Base(r.URL.Path) == "posts" {
+			controllers.HandleGetUserPosts(w, r)
+			return
+		}
+		controllers.HandleGetUsers(w, r)
+	})
+
+	// Reverse proxy to Next.js dev server so frontend is reachable via this backend port
+	// Only proxy specific frontend paths to avoid conflicting with backend APIs.
+	frontendURL, _ := url.Parse("http://localhost:3000")
+	proxy := httputil.NewSingleHostReverseProxy(frontendURL)
+	proxy.ErrorLog = log.New(os.Stderr, "proxy: ", log.LstdFlags)
+
+	// Ensure request Host header matches target (helps with some dev setups)
+	originalDirector := proxy.Director
+	proxy.Director = func(req *http.Request) {
+		originalDirector(req)
+		req.Host = frontendURL.Host
+	}
+
+	// Proxy Next.js asset paths and the /posts page
+	http.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {
+		proxy.ServeHTTP(w, r)
+	})
+	http.HandleFunc("/posts/", func(w http.ResponseWriter, r *http.Request) {
+		proxy.ServeHTTP(w, r)
+	})
+	http.HandleFunc("/_next/", func(w http.ResponseWriter, r *http.Request) {
+		proxy.ServeHTTP(w, r)
+	})
+	// Proxy frontend favicon if requested
+	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		// Avoid proxying if path collides with backend specific files
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/uploads/") {
+			http.NotFound(w, r)
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	})
 
 	log.Println("🚀 Server starting on :8082")
 	log.Println("📝 Available endpoints:")
