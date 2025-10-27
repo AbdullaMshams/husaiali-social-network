@@ -46,9 +46,29 @@
     <h1>WebSocket Test for Your Social Network</h1>
 
     <div>
-        <button onclick="connect()">Connect</button>
-        <button onclick="disconnect()">Disconnect</button>
+        <button type="button" onclick="connect()">Connect</button>
+        <button type="button" onclick="disconnect()">Disconnect</button>
         <span id="status">Disconnected</span>
+    </div>
+
+    <div style="margin: 10px 0;">
+        <h3>Select Room:</h3>
+        <div>
+            <label>
+                <input type="radio" name="roomType" value="group" checked> Group Chat
+            </label>
+            <select id="groupSelect">
+                <option value="">Loading groups...</option>
+            </select>
+        </div>
+        <div style="margin-top: 5px;">
+            <label>
+                <input type="radio" name="roomType" value="private"> Private Chat with User ID:
+            </label>
+            <input type="number" id="privateUserInput" min="1" max="4" placeholder="1-4" disabled>
+        </div>
+        <button type="button" onclick="joinSelectedRoom()">Join Room</button>
+        <span id="currentRoom">Current Room: None</span>
     </div>
 
     <div id="messages"></div>
@@ -56,7 +76,7 @@
 
     <div>
         <input type="text" id="messageInput" placeholder="Type a message...">
-        <button onclick="sendMessage()">Send Message</button>
+        <button type="button" onclick="sendMessage()">Send Message</button>
     </div>
 
     <script>
@@ -68,6 +88,102 @@
 
         let isTyping = false;
         let typingTimeout = null;
+        let currentRoom = null;
+        let currentUserId = Math.floor(Math.random() * 4) + 1; // Random user ID 1-4
+
+        // Load groups when page loads
+        window.onload = function() {
+            loadGroups();
+            setupRoomTypeToggle();
+            document.getElementById('currentRoom').textContent = 'Current Room: None (User ID: ' + currentUserId + ')';
+        };
+
+        function loadGroups() {
+            fetch('http://localhost:8082/api/groups')
+                .then(response => response.json())
+                .then(groups => {
+                    const groupSelect = document.getElementById('groupSelect');
+                    groupSelect.innerHTML = '<option value="">Select a group...</option>';
+
+                    groups.forEach(group => {
+                        const option = document.createElement('option');
+                        option.value = 'group_' + group.id;
+                        option.textContent = group.title + ' - ' + group.description;
+                        groupSelect.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading groups:', error);
+                    document.getElementById('groupSelect').innerHTML = '<option value="">Error loading groups</option>';
+                });
+        }
+
+        function setupRoomTypeToggle() {
+            const radioButtons = document.querySelectorAll('input[name="roomType"]');
+            const groupSelect = document.getElementById('groupSelect');
+            const privateUserInput = document.getElementById('privateUserInput');
+
+            radioButtons.forEach(radio => {
+                radio.addEventListener('change', function() {
+                    if (this.value === 'group') {
+                        groupSelect.disabled = false;
+                        privateUserInput.disabled = true;
+                    } else {
+                        groupSelect.disabled = true;
+                        privateUserInput.disabled = false;
+                    }
+                });
+            });
+        }
+
+        function joinSelectedRoom() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                addMessage('❌ Not connected! Please connect first.');
+                return;
+            }
+
+            const roomType = document.querySelector('input[name="roomType"]:checked').value;
+            let roomName = '';
+
+            if (roomType === 'group') {
+                roomName = document.getElementById('groupSelect').value;
+                if (!roomName) {
+                    addMessage('❌ Please select a group first.');
+                    return;
+                }
+            } else {
+                const otherUserId = document.getElementById('privateUserInput').value;
+                if (!otherUserId) {
+                    addMessage('❌ Please enter a user ID for private chat.');
+                    return;
+                }
+                // Create private room name with sorted user IDs for consistency
+                const sortedIds = [currentUserId, parseInt(otherUserId)].sort();
+                roomName = `private_${sortedIds[0]}_${sortedIds[1]}`;
+            }
+
+            // Leave current room if any
+            if (currentRoom) {
+                ws.send(JSON.stringify({
+                    type: "leave_room",
+                    room: currentRoom
+                }));
+                addMessage('👋 Left room: ' + currentRoom);
+            }
+
+            // Join new room
+            ws.send(JSON.stringify({
+                type: "join_room",
+                room: roomName
+            }));
+
+            currentRoom = roomName;
+            document.getElementById('currentRoom').textContent = 'Current Room: ' + roomName + ' (User ID: ' + currentUserId + ')';
+            addMessage('📝 Joined room: ' + roomName);
+
+            // Clear messages for new room
+            messages.innerHTML = '';
+        }
 
         function addMessage(text) {
             const div = document.createElement('div');
@@ -118,14 +234,8 @@
             ws.onopen = function() {
                 status.textContent = 'Connected';
                 status.style.color = 'green';
-                addMessage('✅ Connected to WebSocket server');
-
-                // Join a test room
-                ws.send(JSON.stringify({
-                    type: "join_room",
-                    room: "test_room_1"
-                }));
-                addMessage('📝 Joined room: test_room_1');
+                addMessage('✅ Connected to WebSocket server (User ID: ' + currentUserId + ')');
+                addMessage('💡 Select a room and click "Join Room" to start chatting');
             };
 
             ws.onmessage = function(event) {
@@ -174,11 +284,11 @@
         }
 
         function sendTypingIndicator(typing) {
-            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (!ws || ws.readyState !== WebSocket.OPEN || !currentRoom) return;
 
             const message = {
                 type: "typing",
-                room: "test_room_1",
+                room: currentRoom,
                 is_typing: typing
             };
 
@@ -191,6 +301,11 @@
                 return;
             }
 
+            if (!currentRoom) {
+                addMessage('❌ Please join a room first!');
+                return;
+            }
+
             const content = messageInput.value.trim();
             if (!content) return;
 
@@ -200,20 +315,31 @@
                 isTyping = false;
             }
 
+            // Determine the 'to' field for private messages
+            let toUserId = 0;
+            if (currentRoom.startsWith('private_')) {
+                // Extract the other user ID from private room name
+                const parts = currentRoom.split('_');
+                const userIds = [parseInt(parts[1]), parseInt(parts[2])];
+                toUserId = userIds.find(id => id !== currentUserId) || 0;
+            }
+
             const message = {
                 type: "chat_message",
-                room: "test_room_1",
-                content: content
+                room: currentRoom,
+                content: content,
+                to: toUserId
             };
 
             ws.send(JSON.stringify(message));
-            addMessage('📤 Sent to room: ' + content);
+            addMessage('📤 Sent to ' + currentRoom + ': ' + content);
             messageInput.value = '';
         }
 
         // Send message on Enter
         messageInput.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
+                e.preventDefault(); // Prevent form submission
                 sendMessage();
             }
         });
