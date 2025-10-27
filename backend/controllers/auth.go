@@ -173,6 +173,26 @@ json.NewEncoder(w).Encode(map[string]interface{}{
 // 	json.NewEncoder(w).Encode(user)
 // }
 
+func (h *AuthHandler) HandleGetUsers(w http.ResponseWriter, r *http.Request) {
+	// Set CORS headers
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Content-Type", "application/json")
+
+	if r.Method != "GET" {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	users, err := models.GetAllUsers(h.DB)
+	if err != nil {
+		http.Error(w, "Failed to get users", http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(users)
+}
+
+
 
 func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
     if r.Method != http.MethodPost {
@@ -278,21 +298,3 @@ func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 // }
 
 // // HandleGetUsers handles getting all users (for testing)
-// func HandleGetUsers(w http.ResponseWriter, r *http.Request) {
-// 	// Set CORS headers
-// 	w.Header().Set("Access-Control-Allow-Origin", "*")
-// 	w.Header().Set("Content-Type", "application/json")
-
-// 	if r.Method != "GET" {
-// 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-// 		return
-// 	}
-
-// 	users, err := models.GetAllUsers()
-// 	if err != nil {
-// 		http.Error(w, "Failed to get users", http.StatusInternalServerError)
-// 		return
-// 	}
-
-// 	json.NewEncoder(w).Encode(users)
-// }

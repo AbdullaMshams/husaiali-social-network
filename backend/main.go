@@ -9,10 +9,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"social-network-backend/backend/controllers"
 	"social-network-backend/backend/models"
 	"social-network-backend/backend/pkg/db"
+	"strings"
+
 	"github.com/rs/cors"
 )
 
@@ -22,11 +23,11 @@ func main() {
 	migrationPath := "../backend/pkg/db/migrations/sqlite"
 
 	dbConn, err := db.Initialize(dbPath, migrationPath)
-  
-  // 🔑 CRITICAL: Check the error immediately
-  if err != nil {
-    log.Fatalf("Failed to initialize database: %v", err)
-  }
+
+	// 🔑 CRITICAL: Check the error immediately
+	if err != nil {
+		log.Fatalf("Failed to initialize database: %v", err)
+	}
 	// Ensure database connection is closed on exit
 	defer func() {
 		if err := db.Close(); err != nil {
@@ -62,23 +63,23 @@ func main() {
 	})
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		HandleWS(w, r, db.DB) // Pass database connection
-	})// Use original WebSocket function
+	}) // Use original WebSocket function
 
-	c:= cors.New(cors.Options{
+	c := cors.New(cors.Options{
 
-		AllowedOrigins: []string{"http://localhost:3000"}, 
-        
-        // 🔑 Allow all methods (GET, POST, etc.)
-        AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}, 
-        
-        // 🔑 CRITICAL: Allow necessary headers, especially Content-Type and Authorization
-        AllowedHeaders: []string{"Content-Type", "Authorization"}, 
-        
-        // 🔑 CRITICAL for authentication (cookies/sessions)
-        AllowCredentials: true, 
-        
-        // Set MaxAge for pre-flight cache
-        MaxAge: 300,
+		AllowedOrigins: []string{"http://localhost:3000"},
+
+		// 🔑 Allow all methods (GET, POST, etc.)
+		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+
+		// 🔑 CRITICAL: Allow necessary headers, especially Content-Type and Authorization
+		AllowedHeaders: []string{"Content-Type", "Authorization"},
+
+		// 🔑 CRITICAL for authentication (cookies/sessions)
+		AllowCredentials: true,
+
+		// Set MaxAge for pre-flight cache
+		MaxAge: 300,
 	})
 
 	handler := c.Handler(router)
@@ -100,8 +101,8 @@ func main() {
 	http.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
 
 	// Posts API
-	http.HandleFunc("/api/posts", controllers.HandleCreatePost)        // POST only
-	http.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)      // GET
+	http.HandleFunc("/api/posts", controllers.HandleCreatePost)                   // POST only
+	http.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)                 // GET
 	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) { // nested routes
 		// /api/posts/:id and /api/posts/:id/comments
 		// Simple switch based on path suffix
@@ -127,7 +128,8 @@ func main() {
 			controllers.HandleGetUserPosts(w, r)
 			return
 		}
-		controllers.HandleGetUsers(w, r)
+		// Call the method on the authHandler instance (HandleGetUsers is a method on *AuthHandler)
+		authHandler.HandleGetUsers(w, r)
 	})
 
 	// Reverse proxy to Next.js dev server so frontend is reachable via this backend port

@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-// frontend/src/app/page.tsx
-=======
-import Link from "next/link";
->>>>>>> origin/Group-Controller-Functions
+// import Link from "next/link";
 
 "use client";
 
@@ -10,6 +6,7 @@ import { useEffect } from 'react'; // 🔑 Import useEffect
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button'; 
+import Link from 'next/link';
 
 export default function HomePage() {
   const { user, isLoading, logout } = useAuth();
@@ -37,20 +34,6 @@ export default function HomePage() {
 
   // 3. Handle Authenticated State (Protected Content)
   return (
-<<<<<<< HEAD
-    <div className="p-8 max-w-2xl mx-auto">
-      <h1 className="text-3xl font-bold mb-4">Welcome back, {user.firstName}!</h1>
-      <p className="text-gray-600 mb-6">
-        This is the main feed. Your team members can now start building features that trust your authentication work.
-      </p>
-      
-      <div className="flex items-center gap-4">
-        <p>Current User Email: **{user.email}**</p>
-        <Button onClick={logout} variant="reverse">
-          Log Out
-        </Button>
-      </div>
-=======
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 p-8">
       <main className="text-center text-white">
         <h1 className="text-6xl font-bold mb-4">Social Network</h1>
@@ -85,11 +68,17 @@ export default function HomePage() {
           </ul>
         </div>
 
+        <div className="flex items-center gap-4">
+        <p>Current User Email: **{user.email}**</p>
+        <Button onClick={logout} variant="reverse">
+          Log Out
+        </Button>
+      </div>
+
         <p className="mt-8 text-sm opacity-75">
           Backend running on: <span className="font-mono bg-black/20 px-2 py-1 rounded">localhost:8082</span>
         </p>
       </main>
->>>>>>> origin/Group-Controller-Functions
     </div>
   );
 }
