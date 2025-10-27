@@ -145,6 +145,28 @@ func main() {
 		req.Host = frontendURL.Host
 	}
 
+
+	// Group routes
+	http.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
+		handleGetGroups(w, r, db.DB) // Get available groups
+	})
+	http.HandleFunc("/api/groups/create", controllers.HandleCreateGroup(db.DB))
+	http.HandleFunc("/api/groups/details", controllers.HandleGetGroupDetails(db.DB))
+
+	// Group join request routes
+	http.HandleFunc("/api/groups/join-request", controllers.HandleJoinRequest(db.DB))
+	http.HandleFunc("/api/groups/requests", controllers.HandleGetGroupRequests(db.DB))
+	http.HandleFunc("/api/groups/requests/accept", controllers.HandleAcceptJoinRequest(db.DB))
+	http.HandleFunc("/api/groups/requests/decline", controllers.HandleDeclineJoinRequest(db.DB))
+
+	// Group invitation routes
+	http.HandleFunc("/api/groups/invite", controllers.HandleCreateInvitation(db.DB))
+	http.HandleFunc("/api/groups/invitations", controllers.HandleGetUserInvitations(db.DB))
+	http.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
+	http.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
+
+	
+
 	// Proxy Next.js asset paths and the /posts page
 	http.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {
 		proxy.ServeHTTP(w, r)

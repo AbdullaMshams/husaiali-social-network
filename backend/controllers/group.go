@@ -1,0 +1,642 @@
+package controllers
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"social-network-backend/backend/models"
+	"strconv"
+)
+
+// HandleCreateGroup handles POST /api/groups/create
+// Request body: { "title": "...", "description": "..." }
+func HandleCreateGroup(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// --- CORS + JSON header ---
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Only allow POST
+		if r.Method != http.MethodPost {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// TODO: replace with real auth; for now hardcode
+		userID := 1
+
+		// Decode request body
+		var payload struct {
+			Title       string `json:"title"`
+			Description string `json:"description"`
+		}
+
+		dec := json.NewDecoder(r.Body)
+		if err := dec.Decode(&payload); err != nil {
+			log.Printf("CreateGroup: bad request body: %v", err)
+			http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Basic validation
+		if payload.Title == "" {
+			http.Error(w, `{"error":"title is required"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Call the model to create the group
+		groupID, err := models.CreateGroup(db, userID, payload.Title, payload.Description)
+		if err != nil {
+			log.Printf("CreateGroup: failed to create group: %v", err)
+			http.Error(w, fmt.Sprintf(`{"error":"failed to create group: %v"}`, err), http.StatusInternalServerError)
+			return
+		}
+
+		// Success response
+		resp := map[string]interface{}{
+			"success":  true,
+			"group_id": groupID,
+		}
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			log.Printf("CreateGroup: failed to write response: %v", err)
+		}
+
+	}
+}
+
+func HandleGetAllGroups(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Only allow GET
+		if r.Method != http.MethodGet {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Fetch all groups from DB
+		groups, err := models.GetAllGroups(db)
+		if err != nil {
+			log.Printf("GetAllGroups: failed to fetch groups: %v", err)
+			http.Error(w, `{"error":"failed to fetch groups"}`, http.StatusInternalServerError)
+			return
+		}
+
+		//Send response
+		resp := map[string]interface{}{
+			"success": true,
+			"groups":  groups,
+		}
+
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			log.Printf("GetAllGroups: failed to write response: %v", err)
+		}
+
+	}
+}
+
+
+// HandleGetGroupDetails 
+func HandleGetGroupDetails(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+
+			return
+		}
+
+		// Only allow GET
+		if r.Method != http.MethodGet {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Get group ID from query parameter
+		idStr := r.URL.Query().Get("id")
+		if idStr == "" {
+			http.Error(w, `{"error":"group id is required"}`, http.StatusBadRequest)
+			return
+		}
+
+		groupID, err := strconv.Atoi(idStr)
+		if err != nil {
+			http.Error(w, `{"error":"invalid group id"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Fetch group details
+		group, err := models.GetGroupByID(db, groupID)
+		if err != nil {
+			log.Printf("GetGroupDetails: database error: %v", err)
+			http.Error(w, `{"error":"server error"}`, http.StatusInternalServerError)
+			return
+		}
+		if group == nil {
+			http.Error(w, `{"error":"group not found"}`, http.StatusNotFound)
+			return
+		}
+
+		  // Fetch group members
+        members, err := models.GetGroupMembers(db, groupID)
+        if err != nil {
+            log.Printf("GetGroupDetails: failed to get members: %v", err)
+            http.Error(w, `{"error":"failed to fetch members"}`, http.StatusInternalServerError)
+            return
+        }
+
+		//Combine group + members
+		resp := map[string]interface{}{
+			"success": true,
+			"group":    group,
+			"members":  members,
+		}
+
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			log.Printf("GetGroupDetails: failed to write response: %v", err)
+		}
+
+	}}
+
+
+	// HandleJoinRequest
+
+	func HandleJoinRequest(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+        // Handle CORS preflight
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        // Ensure it's a POST request
+        if r.Method != http.MethodPost {
+            http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+            return
+        }
+
+        // Temporary hardcoded user (we'll replace this with session auth later)
+        userID := 2
+
+		var req struct {
+			GroupID int `json:"group_id"`
+		}
+
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil{
+			http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+			return
+		}
+
+		 // Validate group ID
+        if req.GroupID <= 0 {
+            http.Error(w, `{"error":"invalid group_id"}`, http.StatusBadRequest)
+            return
+        }
+
+		// Check if user is already a member
+		isMember, err := models.IsGroupMember(db, req.GroupID, userID)
+		if err != nil{
+			log.Printf("HandleJoinRequest: check membership error: %v", err)
+            http.Error(w, `{"error":"server error"}`, http.StatusInternalServerError)
+            return
+		}
+
+		if isMember {
+			http.Error(w, `{"error":"already a member"}`, http.StatusBadRequest)
+            return
+		}
+
+
+		//create join request
+		err = models.CreateJoinRequest(db, req.GroupID, userID)
+		if err != nil{
+			log.Printf("HandleJoinRequest: create join request error: %v", err)
+			http.Error(w, `{"error":"failed to create join request"}`, http.StatusInternalServerError)
+			return
+		}
+
+		//Return success response
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"message": "join request sent",
+		})
+
+	}}
+
+
+	// HandleGetJoinRequests 
+
+	func HandleGetGroupRequests(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+        // Handle CORS preflight
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        // Ensure method is GET
+        if r.Method != http.MethodGet {
+            http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+            return
+        }
+
+        // Hardcoded owner (we’ll use session later)
+        userID := 1
+
+		     // Parse query param group_id
+        groupIDStr := r.URL.Query().Get("group_id")
+        if groupIDStr == "" {
+            http.Error(w, `{"error":"missing group_id"}`, http.StatusBadRequest)
+            return
+        }
+
+        groupID, err := strconv.Atoi(groupIDStr)
+        if err != nil {
+            http.Error(w, `{"error":"invalid group_id"}`, http.StatusBadRequest)
+            return
+        }
+
+		   // Verify that the user is the group owner
+        group, err := models.GetGroupByID(db, groupID)
+        if err != nil {
+            log.Printf("HandleGetGroupRequests: group not found or db error: %v", err)
+            http.Error(w, `{"error":"group not found"}`, http.StatusNotFound)
+            return
+        }
+
+		if group.OwnerID != userID {
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+
+		       // Fetch join requests for this group
+        requests, err := models.GetGroupRequests(db, groupID)
+        if err != nil {
+            log.Printf("HandleGetGroupRequests: failed to fetch requests: %v", err)
+            http.Error(w, `{"error":"server error"}`, http.StatusInternalServerError)
+            return
+        }
+
+		   // Send back JSON array of requests
+        json.NewEncoder(w).Encode(map[string]interface{}{
+            "success":  true,
+            "group_id": groupID,
+            "requests": requests,
+        })
+
+	}}
+
+
+	// HAndleAcceptJoinRequest
+
+	func HandleAcceptJoinRequest(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Origin", "*")	
+		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Ensure it's a POST request
+		if r.Method != http.MethodPost{
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Temporary hardcoded owner (we'll replace this with session auth later)
+		userID := 1
+
+		// Decode JSON body: {"request_id": 3}
+		var reqBody struct {
+			RequestID int `json:"request_id"`
+		}
+
+		err := json.NewDecoder(r.Body).Decode(&reqBody)
+		if err != nil {
+            http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
+            return
+        }
+
+		if reqBody.RequestID <= 0 {
+			http.Error(w, `{"error":"missing request_id"}`, http.StatusBadRequest)
+            return
+
+		}
+
+		// Accept the join request
+        err = models.AcceptJoinRequest(db, reqBody.RequestID, userID)
+        if err != nil {
+            log.Printf("HandleAcceptJoinRequest: failed to accept join request: %v", err)
+            http.Error(w, `{"error":"could not accept join request"}`, http.StatusInternalServerError)
+            return
+        }
+
+		// Success response
+        json.NewEncoder(w).Encode(map[string]interface{}{
+            "success":    true,
+            "message":    "Join request accepted successfully",
+            "request_id": reqBody.RequestID,
+        })
+
+
+
+	}}
+
+
+	// HandleDeclineJoinRequest
+	func HandleDeclineJoinRequest(db *sql.DB) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+			// Handle CORS preflight
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+
+			// Ensure it's a POST request
+			if r.Method != http.MethodPost {
+				http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+				return
+			}
+
+			// Temporary hardcoded owner (we'll replace this with session auth later)
+			userID := 1
+
+			// Decode JSON body: {"request_id": 3}
+			var reqBody struct {
+				RequestID int `json:"request_id"`
+			}
+
+			err := json.NewDecoder(r.Body).Decode(&reqBody)
+			if err != nil {
+				http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
+				return
+			}
+
+			if reqBody.RequestID <= 0 {
+				http.Error(w, `{"error":"missing request_id"}`, http.StatusBadRequest)
+				return
+			}
+
+			// Decline the join request
+			err = models.DeclineJoinRequest(db, reqBody.RequestID, userID)
+			if err != nil {
+				log.Printf("HandleDeclineJoinRequest: failed: %v", err)
+				http.Error(w, `{"error":"could not decline request"}`, http.StatusInternalServerError)
+				return
+			}
+
+			// Success response
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"message": "Join request declined successfully",
+			})
+		}
+	}
+
+
+	//HandleInviteToGroup
+	func HandleCreateInvitation(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+        // Handle CORS preflight
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        // Only POST allowed
+        if r.Method != http.MethodPost {
+            http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+            return
+        }
+
+        // Hardcoded inviter (later will come from session)
+        inviterID := 1
+
+        // Parse JSON body
+        var reqBody struct {
+            GroupID int `json:"group_id"`
+            UserID  int `json:"user_id"`
+        }
+
+		err := json.NewDecoder(r.Body).Decode(&reqBody)
+        if err != nil {
+            http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
+            return
+        }
+
+        if reqBody.GroupID == 0 || reqBody.UserID == 0 {
+            http.Error(w, `{"error":"missing group_id or user_id"}`, http.StatusBadRequest)
+            return
+        }
+
+		// Invite user to group
+        err = models.CreateInvitation(db, reqBody.GroupID, inviterID, reqBody.UserID)
+        if err != nil {
+            log.Printf("HandleInviteToGroup: failed to invite user: %v", err)
+            http.Error(w, `{"error":"could not send invitation"}`, http.StatusInternalServerError)
+            return
+        }
+
+        // Success response
+        json.NewEncoder(w).Encode(map[string]interface{}{
+            "success":  true,
+            "message":  "Invitation sent successfully",
+            "group_id": reqBody.GroupID,
+            "user_id":  reqBody.UserID,
+        })
+
+	}}
+
+
+
+	//HandleGetUserInvitations
+	func HandleGetUserInvitations(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}	
+
+
+		// Only GET allowed
+		if r.Method != http.MethodGet {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Hardcoded user (later will come from session)
+		userID := 2
+
+		// Fetch invitations for user
+		invitations, err := models.GetUserInvitations(db, userID)
+		if err != nil {
+			log.Printf("HandleGetUserInvitations: failed to fetch invitations: %v", err)
+			http.Error(w, `{"error":"could not fetch invitations"}`, http.StatusInternalServerError)
+			return
+		}
+
+		// Success response
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":     true,
+			"invitations": invitations,
+		})
+
+	}}
+
+	//HandleAcceptInvitation
+	func HandleAcceptInvitation(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+        // Handle CORS preflight
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        // Only POST allowed
+        if r.Method != http.MethodPost {
+            http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+            return
+        }
+
+        // Hardcode user for now (later from session)
+        userID := 2
+
+        // Decode JSON body
+        var data struct {
+            InvitationID int `json:"invitation_id"`
+        }
+
+        if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+            http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+            return
+        }
+
+        // Accept the invitation
+        err := models.AcceptInvitation(db, data.InvitationID, userID)
+        if err != nil {
+            log.Printf("HandleAcceptInvitation: failed to accept invitation: %v", err)
+            http.Error(w, `{"error":"failed to accept invitation"}`, http.StatusInternalServerError)
+            return
+        }
+
+        json.NewEncoder(w).Encode(map[string]interface{}{
+            "success": true,
+            "message": "Invitation accepted successfully",
+        })
+    }
+}
+
+
+//HandleDeclineInvitation
+
+func HandleDeclineInvitation(db *sql.DB) http.HandlerFunc {
+    return func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Content-Type", "application/json")
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+        // Handle CORS preflight request
+        if r.Method == http.MethodOptions {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        // Only allow POST
+        if r.Method != http.MethodPost {
+            http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+            return
+        }
+
+        // Hardcode user for now (replace later with session)
+        userID := 2
+
+        // Decode JSON input
+        var data struct {
+            InvitationID int `json:"invitation_id"`
+        }
+
+        if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+            http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+            return
+        }
+
+        // Decline the invitation
+        err := models.DeclineInvitation(db, data.InvitationID, userID)
+        if err != nil {
+            log.Printf("HandleDeclineInvitation: failed to decline invitation: %v", err)
+            http.Error(w, `{"error":"failed to decline invitation"}`, http.StatusInternalServerError)
+            return
+        }
+
+        // Success response
+        json.NewEncoder(w).Encode(map[string]interface{}{
+            "success": true,
+            "message": "Invitation declined successfully",
+        })
+    }
+}
+
