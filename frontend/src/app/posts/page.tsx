@@ -22,14 +22,16 @@ export default function PostsPage() {
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
 
-  const headers = useMemo(() => ({ "X-User-ID": userId || "1" }), [userId]);
+  const headers = {};
 
   async function loadFeed() {
     setError(null);
     try {
       const res = await fetch(`${BACKEND}/api/posts/feed?limit=20`, {
-        headers,
-        cache: "no-store",
+        method: "GET",
+  headers,
+  cache: "no-store",
+  credentials: "include"
       });
       if (!res.ok) throw new Error(`Feed error: ${res.status}`);
       const data: Post[] = await res.json();
@@ -58,6 +60,7 @@ export default function PostsPage() {
         method: "POST",
         headers,
         body: form,
+        credentials: "include",
       });
       if (!res.ok) throw new Error(`Create error: ${res.status}`);
       const created: Post = await res.json();

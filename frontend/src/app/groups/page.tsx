@@ -3,18 +3,17 @@
 import { useState, useEffect } from 'react';
 import * as groupService from '@/services/groupService';
 import type { Group, GroupDetails, JoinRequest, Invitation } from '@/services/groupService';
+import { useAuth } from '@/context/AuthContext';
 
 export default function GroupsPage() {
   // Load current user from localStorage (read-only)
-  const currentUserId = (() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('currentUserId');
-      return saved ? parseInt(saved) : 1;
-    }
-    return 1;
-  })();
 
-  const [groups, setGroups] = useState<Group[]>([]);
+const { user } = useAuth();
+const currentUserId = user?.id;
+
+  // const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<Group[] | null>(null);
+
   const [selectedGroup, setSelectedGroup] = useState<GroupDetails | null>(null);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -266,10 +265,12 @@ export default function GroupsPage() {
 
               {/* Groups List */}
               <div className="space-y-3">
-                {groups.length === 0 ? (
-                  <p className="text-gray-600">No groups yet. Create one!</p>
-                ) : (
-                  groups.map(group => (
+                {groups === null ? (
+  <p className="text-gray-600">Loading groups...</p>
+) : groups.length === 0 ? (
+  <p className="text-gray-600">No groups yet. Create one!</p>
+) : (
+  groups.map(group => (
                     <div
                       key={group.id}
                       className="border-2 border-gray-200 p-4 rounded-lg hover:border-blue-400 cursor-pointer transition relative"

@@ -31,7 +31,7 @@ func devAuthUserID(r *http.Request) (int, error) {
 // HandleCreatePost handles POST /api/posts
 func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
     // CORS & method
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
     w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User-ID")
     if r.Method == http.MethodOptions {
@@ -96,7 +96,7 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetFeed handles GET /api/posts/feed
 func HandleGetFeed(w http.ResponseWriter, r *http.Request) {
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Content-Type", "application/json")
     if r.Method != http.MethodGet {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -119,7 +119,7 @@ func HandleGetFeed(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetUserPosts handles GET /api/users/:id/posts
 func HandleGetUserPosts(w http.ResponseWriter, r *http.Request) {
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Content-Type", "application/json")
     if r.Method != http.MethodGet {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -153,7 +153,7 @@ func HandleGetUserPosts(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetPost handles GET /api/posts/:id
 func HandleGetPost(w http.ResponseWriter, r *http.Request) {
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Content-Type", "application/json")
     if r.Method != http.MethodGet {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -184,7 +184,7 @@ func HandleGetPost(w http.ResponseWriter, r *http.Request) {
 
 // HandleAddComment handles POST /api/posts/:id/comments
 func HandleAddComment(w http.ResponseWriter, r *http.Request) {
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
     w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User-ID")
     if r.Method == http.MethodOptions {
@@ -225,7 +225,7 @@ func HandleAddComment(w http.ResponseWriter, r *http.Request) {
 
 // HandleListComments handles GET /api/posts/:id/comments
 func HandleListComments(w http.ResponseWriter, r *http.Request) {
-    w.Header().Set("Access-Control-Allow-Origin", "*")
+    // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Content-Type", "application/json")
     if r.Method != http.MethodGet {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

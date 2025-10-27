@@ -18,7 +18,7 @@ export interface GroupMember {
 
 export interface GroupDetails {
   group: Group;
-  members: GroupMember[];
+  members: GroupMember[] | null;
 }
 
 export interface JoinRequest {
@@ -39,109 +39,102 @@ export interface Invitation {
   group_title: string;
 }
 
-// Get all groups
-export async function getAllGroups(): Promise<Group[]> {
-  const response = await fetch(`${API_BASE}/groups`);
-  if (!response.ok) throw new Error('Failed to fetch groups');
+// ✅ Helper for requests with session cookies
+async function fetchWithAuth(url: string, options: RequestInit = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "include", // ✅ CRITICAL FOR AUTH
+  });
+  
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `Request failed: ${response.status}`);
+  }
+
   return response.json();
 }
 
+// Get all groups
+export async function getAllGroups(): Promise<Group[]> {
+  return fetchWithAuth(`${API_BASE}/groups`);
+}
+
 // Create a new group
-export async function createGroup(title: string, description: string): Promise<{ success: boolean; group_id: number }> {
-  const response = await fetch(`${API_BASE}/groups/create`, {
+export async function createGroup(title: string, description: string) {
+  return fetchWithAuth(`${API_BASE}/groups/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, description }),
   });
-  if (!response.ok) throw new Error('Failed to create group');
-  return response.json();
 }
 
-// Get group details with members
-export async function getGroupDetails(groupId: number): Promise<GroupDetails> {
-  const response = await fetch(`${API_BASE}/groups/details?id=${groupId}`);
-  if (!response.ok) throw new Error('Failed to fetch group details');
-  return response.json();
+// Get group details
+export async function getGroupDetails(groupId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/details?id=${groupId}`);
 }
 
 // Request to join a group
-export async function requestJoinGroup(groupId: number): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(`${API_BASE}/groups/join-request`, {
+export async function requestJoinGroup(groupId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/join-request`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ group_id: groupId }),
   });
-  if (!response.ok) throw new Error('Failed to send join request');
-  return response.json();
 }
 
-// Get join requests for a group (owner only)
+// Get join requests (owner only)
 export async function getGroupRequests(groupId: number): Promise<JoinRequest[]> {
-  const response = await fetch(`${API_BASE}/groups/requests?group_id=${groupId}`);
-  if (!response.ok) throw new Error('Failed to fetch join requests');
-  const data = await response.json();
+  const data = await fetchWithAuth(`${API_BASE}/groups/requests?group_id=${groupId}`);
   return data.requests || [];
 }
 
 // Accept join request
-export async function acceptJoinRequest(requestId: number): Promise<{ success: boolean }> {
-  const response = await fetch(`${API_BASE}/groups/requests/accept`, {
+export async function acceptJoinRequest(requestId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/requests/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ request_id: requestId }),
   });
-  if (!response.ok) throw new Error('Failed to accept request');
-  return response.json();
 }
 
 // Decline join request
-export async function declineJoinRequest(requestId: number): Promise<{ success: boolean }> {
-  const response = await fetch(`${API_BASE}/groups/requests/decline`, {
+export async function declineJoinRequest(requestId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/requests/decline`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ request_id: requestId }),
   });
-  if (!response.ok) throw new Error('Failed to decline request');
-  return response.json();
 }
 
 // Invite user to group
-export async function inviteToGroup(groupId: number, userId: number): Promise<{ success: boolean }> {
-  const response = await fetch(`${API_BASE}/groups/invite`, {
+export async function inviteToGroup(groupId: number, userId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/invite`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ group_id: groupId, user_id: userId }),
   });
-  if (!response.ok) throw new Error('Failed to send invitation');
-  return response.json();
 }
 
 // Get user invitations
 export async function getUserInvitations(): Promise<Invitation[]> {
-  const response = await fetch(`${API_BASE}/groups/invitations`);
-  if (!response.ok) throw new Error('Failed to fetch invitations');
-  const data = await response.json();
+  const data = await fetchWithAuth(`${API_BASE}/groups/invitations`);
   return data.invitations || [];
 }
 
 // Accept invitation
-export async function acceptInvitation(invitationId: number): Promise<{ success: boolean }> {
-  const response = await fetch(`${API_BASE}/groups/invitations/accept`, {
+export async function acceptInvitation(invitationId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/invitations/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ invitation_id: invitationId }),
   });
-  if (!response.ok) throw new Error('Failed to accept invitation');
-  return response.json();
 }
 
 // Decline invitation
-export async function declineInvitation(invitationId: number): Promise<{ success: boolean }> {
-  const response = await fetch(`${API_BASE}/groups/invitations/decline`, {
+export async function declineInvitation(invitationId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/invitations/decline`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ invitation_id: invitationId }),
   });
-  if (!response.ok) throw new Error('Failed to decline invitation');
-  return response.json();
 }

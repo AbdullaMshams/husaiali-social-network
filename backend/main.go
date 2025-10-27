@@ -57,7 +57,7 @@ func main() {
 	router.HandleFunc("/api/session", authHandler.GetSessionUser)
 
 	// Other/Placeholder Routes
-	router.HandleFunc("/", handleHome)
+	// router.HandleFunc("/", handleHome)
 	http.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
 		handleGetGroups(w, r, db.DB) // Get available groups
 	})
@@ -77,6 +77,7 @@ func main() {
 
 		// 🔑 CRITICAL for authentication (cookies/sessions)
 		AllowCredentials: true,
+		   ExposedHeaders: []string{"Set-Cookie"},
 
 		// Set MaxAge for pre-flight cache
 		MaxAge: 300,
@@ -101,9 +102,9 @@ func main() {
 	http.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
 
 	// Posts API
-	http.HandleFunc("/api/posts", controllers.HandleCreatePost)                   // POST only
-	http.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)                 // GET
-	http.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) { // nested routes
+	router.HandleFunc("/api/posts", controllers.HandleCreatePost)                   // POST only
+	router.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)                 // GET
+	router.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) { // nested routes
 		// /api/posts/:id and /api/posts/:id/comments
 		// Simple switch based on path suffix
 		if r.URL.Path == "/api/posts" { // let the previous handler take it
@@ -147,38 +148,38 @@ func main() {
 
 
 	// Group routes
-	http.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
 		handleGetGroups(w, r, db.DB) // Get available groups
 	})
-	http.HandleFunc("/api/groups/create", controllers.HandleCreateGroup(db.DB))
-	http.HandleFunc("/api/groups/details", controllers.HandleGetGroupDetails(db.DB))
+	router.HandleFunc("/api/groups/create", controllers.HandleCreateGroup(db.DB))
+	router.HandleFunc("/api/groups/details", controllers.HandleGetGroupDetails(db.DB))
 
 	// Group join request routes
-	http.HandleFunc("/api/groups/join-request", controllers.HandleJoinRequest(db.DB))
-	http.HandleFunc("/api/groups/requests", controllers.HandleGetGroupRequests(db.DB))
-	http.HandleFunc("/api/groups/requests/accept", controllers.HandleAcceptJoinRequest(db.DB))
-	http.HandleFunc("/api/groups/requests/decline", controllers.HandleDeclineJoinRequest(db.DB))
+	router.HandleFunc("/api/groups/join-request", controllers.HandleJoinRequest(db.DB))
+	router.HandleFunc("/api/groups/requests", controllers.HandleGetGroupRequests(db.DB))
+	router.HandleFunc("/api/groups/requests/accept", controllers.HandleAcceptJoinRequest(db.DB))
+	router.HandleFunc("/api/groups/requests/decline", controllers.HandleDeclineJoinRequest(db.DB))
 
 	// Group invitation routes
-	http.HandleFunc("/api/groups/invite", controllers.HandleCreateInvitation(db.DB))
-	http.HandleFunc("/api/groups/invitations", controllers.HandleGetUserInvitations(db.DB))
-	http.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
-	http.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
+	router.HandleFunc("/api/groups/invite", controllers.HandleCreateInvitation(db.DB))
+	router.HandleFunc("/api/groups/invitations", controllers.HandleGetUserInvitations(db.DB))
+	router.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
+	router.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
 
 	
 
 	// Proxy Next.js asset paths and the /posts page
-	http.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {
 		proxy.ServeHTTP(w, r)
 	})
-	http.HandleFunc("/posts/", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/posts/", func(w http.ResponseWriter, r *http.Request) {
 		proxy.ServeHTTP(w, r)
 	})
-	http.HandleFunc("/_next/", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/_next/", func(w http.ResponseWriter, r *http.Request) {
 		proxy.ServeHTTP(w, r)
 	})
 	// Proxy frontend favicon if requested
-	http.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		// Avoid proxying if path collides with backend specific files
 		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/uploads/") {
 			http.NotFound(w, r)
@@ -198,27 +199,27 @@ func main() {
 }
 
 // handleHome shows server info
-func handleHome(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Content-Type", "text/html")
+// func handleHome(w http.ResponseWriter, r *http.Request) {
+// 	// w.Header().Set("Access-Control-Allow-Origin", "*")
+// 	w.Header().Set("Content-Type", "text/html")
 
-	html := `
-	<h1>Social Network Backend Server</h1>
-	<p>🚀 Server is running!</p>
-	<h3>Available APIs:</h3>
-	<ul>
-		<li>POST /api/login - User login</li>
-		<li>GET /api/users - Get all users</li>
-		<li>WebSocket /ws - Real-time chat</li>
-	</ul>
-	<p>Database: Connected ✅</p>
-	`
-	w.Write([]byte(html))
-}
+// 	html := `
+// 	<h1>Social Network Backend Server</h1>
+// 	<p>🚀 Server is running!</p>
+// 	<h3>Available APIs:</h3>
+// 	<ul>
+// 		<li>POST /api/login - User login</li>
+// 		<li>GET /api/users - Get all users</li>
+// 		<li>WebSocket /ws - Real-time chat</li>
+// 	</ul>
+// 	<p>Database: Connected ✅</p>
+// 	`
+// 	w.Write([]byte(html))
+// }
 
 // handleGetGroups returns available groups for the user to choose from
 func handleGetGroups(w http.ResponseWriter, r *http.Request, database *sql.DB) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+	// w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Content-Type", "application/json")
 
 	if r.Method != "GET" {
