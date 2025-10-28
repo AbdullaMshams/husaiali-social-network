@@ -58,12 +58,7 @@ func main() {
 
 	// Other/Placeholder Routes
 	// router.HandleFunc("/", handleHome)
-	http.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
-		handleGetGroups(w, r, db.DB) // Get available groups
-	})
-	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		HandleWS(w, r, db.DB) // Pass database connection
-	}) // Use original WebSocket function
+	// ❌ REMOVED: These duplicate routes bypass CORS - use the ones registered below at lines 151+
 
 	c := cors.New(cors.Options{
 
@@ -166,7 +161,10 @@ func main() {
 	router.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
 	router.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
 
-	
+	// WebSocket route
+	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		HandleWS(w, r, db.DB)
+	})
 
 	// Proxy Next.js asset paths and the /posts page
 	router.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {

@@ -32,8 +32,13 @@ func HandleCreateGroup(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// TODO: replace with real auth; for now hardcode
-		userID := 1
+		// Get authenticated user ID from session
+		userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("CreateGroup: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
 		// Decode request body
 		var payload struct {
@@ -205,8 +210,13 @@ func HandleGetGroupDetails(db *sql.DB) http.HandlerFunc {
             return
         }
 
-        // Temporary hardcoded user (we'll replace this with session auth later)
-        userID := 2
+        // Get authenticated user ID from session
+        userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("JoinRequest: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
 		var req struct {
 			GroupID int `json:"group_id"`
@@ -275,8 +285,13 @@ func HandleGetGroupDetails(db *sql.DB) http.HandlerFunc {
             return
         }
 
-        // Hardcoded owner (we’ll use session later)
-        userID := 1
+        // Get authenticated user ID from session
+        userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("GetGroupRequests: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
 		     // Parse query param group_id
         groupIDStr := r.URL.Query().Get("group_id")
@@ -344,15 +359,20 @@ w.Header().Set("Content-Type", "application/json")
 			return
 		}
 
-		// Temporary hardcoded owner (we'll replace this with session auth later)
-		userID := 1
+		// Get authenticated user ID from session
+		userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("AcceptJoinRequest: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
 		// Decode JSON body: {"request_id": 3}
 		var reqBody struct {
 			RequestID int `json:"request_id"`
 		}
 
-		err := json.NewDecoder(r.Body).Decode(&reqBody)
+		err = json.NewDecoder(r.Body).Decode(&reqBody)
 		if err != nil {
             http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
             return
@@ -404,15 +424,20 @@ w.Header().Set("Content-Type", "application/json")
 				return
 			}
 
-			// Temporary hardcoded owner (we'll replace this with session auth later)
-			userID := 1
+			// Get authenticated user ID from session
+			userID, err := GetAuthenticatedUserID(db, r)
+			if err != nil {
+				log.Printf("DeclineJoinRequest: authentication required: %v", err)
+				http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+				return
+			}
 
 			// Decode JSON body: {"request_id": 3}
 			var reqBody struct {
 				RequestID int `json:"request_id"`
 			}
 
-			err := json.NewDecoder(r.Body).Decode(&reqBody)
+			err = json.NewDecoder(r.Body).Decode(&reqBody)
 			if err != nil {
 				http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
 				return
@@ -460,8 +485,13 @@ w.Header().Set("Content-Type", "application/json")
             return
         }
 
-        // Hardcoded inviter (later will come from session)
-        inviterID := 1
+        // Get authenticated user ID from session
+        inviterID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("CreateInvitation: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
         // Parse JSON body
         var reqBody struct {
@@ -469,7 +499,7 @@ w.Header().Set("Content-Type", "application/json")
             UserID  int `json:"user_id"`
         }
 
-		err := json.NewDecoder(r.Body).Decode(&reqBody)
+		err = json.NewDecoder(r.Body).Decode(&reqBody)
         if err != nil {
             http.Error(w, `{"error":"invalid JSON body"}`, http.StatusBadRequest)
             return
@@ -522,8 +552,13 @@ w.Header().Set("Content-Type", "application/json")
 			return
 		}
 
-		// Hardcoded user (later will come from session)
-		userID := 2
+		// Get authenticated user ID from session
+		userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("GetUserInvitations: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
 		// Fetch invitations for user
 		invitations, err := models.GetUserInvitations(db, userID)
@@ -561,21 +596,26 @@ w.Header().Set("Content-Type", "application/json")
             return
         }
 
-        // Hardcode user for now (later from session)
-        userID := 2
+        // Get authenticated user ID from session
+        userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("AcceptInvitation: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
         // Decode JSON body
         var data struct {
             InvitationID int `json:"invitation_id"`
         }
 
-        if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+        if err = json.NewDecoder(r.Body).Decode(&data); err != nil {
             http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
             return
         }
 
         // Accept the invitation
-        err := models.AcceptInvitation(db, data.InvitationID, userID)
+        err = models.AcceptInvitation(db, data.InvitationID, userID)
         if err != nil {
             log.Printf("HandleAcceptInvitation: failed to accept invitation: %v", err)
             http.Error(w, `{"error":"failed to accept invitation"}`, http.StatusInternalServerError)
@@ -611,21 +651,26 @@ func HandleDeclineInvitation(db *sql.DB) http.HandlerFunc {
             return
         }
 
-        // Hardcode user for now (replace later with session)
-        userID := 2
+        // Get authenticated user ID from session
+        userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("DeclineInvitation: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
 
         // Decode JSON input
         var data struct {
             InvitationID int `json:"invitation_id"`
         }
 
-        if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+        if err = json.NewDecoder(r.Body).Decode(&data); err != nil {
             http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
             return
         }
 
         // Decline the invitation
-        err := models.DeclineInvitation(db, data.InvitationID, userID)
+        err = models.DeclineInvitation(db, data.InvitationID, userID)
         if err != nil {
             log.Printf("HandleDeclineInvitation: failed to decline invitation: %v", err)
             http.Error(w, `{"error":"failed to decline invitation"}`, http.StatusInternalServerError)

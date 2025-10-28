@@ -225,76 +225,17 @@ func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
     json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully."})
 }
 
-// // LoginRequest represents login data from frontend
-// type LoginRequest struct {
-// 	Email    string `json:"email"`
-// 	Password string `json:"password"`
-// }
 
-// // LoginResponse represents response to frontend
-// type LoginResponse struct {
-// 	Success bool         `json:"success"`
-// 	Message string       `json:"message"`
-// 	User    *models.User `json:"user,omitempty"`
-// }
+func GetAuthenticatedUserID(db *sql.DB, r *http.Request) (int, error) {
+   sessionID, err := session.GetSessionIDFromRequest(r)
+   if err != nil {
+	  return 0, err
+   }
 
-// // HandleLogin handles user login
-// func HandleLogin(w http.ResponseWriter, r *http.Request) {
-// 	// Set CORS headers
-// 	w.Header().Set("Access-Control-Allow-Origin", "*")
-// 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-// 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-// 	w.Header().Set("Content-Type", "application/json")
+   sess, err := models.GetSessionByUUID(db, sessionID)
+   if err != nil {
+	  return 0, err
+   }
 
-// 	// Handle preflight request
-// 	if r.Method == "OPTIONS" {
-// 		return
-// 	}
-
-// 	if r.Method != "POST" {
-// 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-// 		return
-// 	}
-
-// 	// Parse request
-// 	var loginReq LoginRequest
-// 	if err := json.NewDecoder(r.Body).Decode(&loginReq); err != nil {
-// 		response := LoginResponse{
-// 			Success: false,
-// 			Message: "Invalid request format",
-// 		}
-// 		json.NewEncoder(w).Encode(response)
-// 		return
-// 	}
-
-// 	// Get user from database
-// 	user, err := models.GetUserByEmail(loginReq.Email)
-// 	if err != nil {
-// 		response := LoginResponse{
-// 			Success: false,
-// 			Message: "User not found",
-// 		}
-// 		json.NewEncoder(w).Encode(response)
-// 		return
-// 	}
-
-// 	// Simple password check (in real app, use bcrypt)
-// 	if user.Password != loginReq.Password {
-// 		response := LoginResponse{
-// 			Success: false,
-// 			Message: "Invalid password",
-// 		}
-// 		json.NewEncoder(w).Encode(response)
-// 		return
-// 	}
-
-// 	// Success response
-// 	response := LoginResponse{
-// 		Success: true,
-// 		Message: "Login successful",
-// 		User:    user,
-// 	}
-// 	json.NewEncoder(w).Encode(response)
-// }
-
-// // HandleGetUsers handles getting all users (for testing)
+   return sess.UserID, nil
+}
