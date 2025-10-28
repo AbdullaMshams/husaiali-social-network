@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 -- Drop tables if they exist (for safe re-runs during development)
 -- You may remove these in a production environment if you prefer.
 DROP TABLE IF EXISTS sessions;
@@ -18,20 +17,6 @@ CREATE TABLE users (
     avatar TEXT, -- Assuming this will store the file path or URL
     is_public INTEGER DEFAULT 1, -- 1 for Public, 0 for Private
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-=======
-CREATE TABLE IF NOT EXISTS users (
-id INTEGER PRIMARY KEY,
-email TEXT UNIQUE NOT NULL,
-password TEXT NOT NULL,
-first_name TEXT NOT NULL,
-last_name TEXT NOT NULL,
-dob DATE NOT NULL,
-avatar TEXT,
-nickname TEXT,
-about_me TEXT,
-is_public INTEGER DEFAULT 1,
-created_at DATETIME DEFAULT CURRENT_TIMESTAMP
->>>>>>> origin/feature/followers
 );
 
 
