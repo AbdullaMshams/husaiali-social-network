@@ -102,7 +102,7 @@ func HandleGetAllGroups(db *sql.DB) http.HandlerFunc {
 		}
 
 		//Send response
-		resp := map[string]interface{}{
+		resp := map[string]any{
 			"success": true,
 			"groups":  groups,
 		}
