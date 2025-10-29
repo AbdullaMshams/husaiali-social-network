@@ -56,4 +56,5 @@ node_modules/
 # Coverage reports
 coverage/
 *.cover
-*.prof
+*.prof*.db-shm
+*.db-wal
