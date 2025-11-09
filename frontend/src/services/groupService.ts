@@ -7,13 +7,14 @@ export interface Group {
   title: string;
   description: string;
   created_at: string;
+  member_count: number;
 }
 
 export interface GroupMember {
   id: number;
   email: string;
-  first_name: string;
-  last_name: string;
+  firstName: string;
+  lastName: string;
 }
 
 export interface GroupDetails {

@@ -3,9 +3,10 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
-	"math/rand"
 	"net/http"
+	"social-network-backend/backend/controllers"
 	"social-network-backend/backend/models"
 	"strings"
 	"sync"
@@ -52,6 +53,14 @@ var (
 
 func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
+	// 0. Authenticate user BEFORE upgrading WebSocket connection
+	userID, err := controllers.GetAuthenticatedUserID(db, r)
+	if err != nil {
+		log.Printf("WebSocket: authentication required: %v", err)
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
 	// 1. Upgrade connection
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -61,26 +70,23 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 	defer conn.Close()
 
-	// Use real database user IDs (1-4 for Alice, Bob, Carol, David)
-	dummyUserID := (rand.Intn(4)) + 1 // Will assign ID 1, 2, 3, or 4
-
 	// Get user info from database (passed as parameter)
-	user, err := models.GetUserByID(db, dummyUserID)
+	user, err := models.GetUserByID(db, userID)
 	if err != nil {
-		log.Printf("User ID %d connected (user data not found: %v)", dummyUserID, err)
+		log.Printf("User ID %d connected (user data not found: %v)", userID, err)
 	} else {
-		log.Printf("User %s %s (ID: %d) connected via WebSocket", user.FirstName, user.LastName, dummyUserID)
+		log.Printf("User %s %s (ID: %d) connected via WebSocket", user.FirstName, user.LastName, userID)
 	}
 
 	// 2. Add client to map FIRST
 	ClientsMutex.Lock()
-	Clients[dummyUserID] = conn
+	Clients[userID] = conn
 	ClientsMutex.Unlock()
 
 	// 3. Always remove client when connection closes
 	defer func() {
 		ClientsMutex.Lock()
-		delete(Clients, dummyUserID)
+		delete(Clients, userID)
 		ClientsMutex.Unlock()
 	}()
 
@@ -98,8 +104,8 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	ClientsMutex.Lock()
 
-	for userID, client := range Clients {
-		if userID == dummyUserID { // Don't send to self
+	for clientID, client := range Clients {
+		if clientID == userID { // Don't send to self
 			continue
 		}
 		_ = client.WriteMessage(websocket.TextMessage, jsonData)
@@ -109,17 +115,17 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	//5. READ LOOP
 	for {
-		log.Printf("📖 User %d waiting for next message...", dummyUserID)
+		log.Printf("📖 User %d waiting for next message...", userID)
 		_, msgBytes, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("Unexpected close error: %v", err)
 			} else {
-				log.Printf("WebSocket read error for user %d: %v", dummyUserID, err)
+				log.Printf("WebSocket read error for user %d: %v", userID, err)
 			}
 			break
 		}
-		log.Printf("📖 User %d received %d bytes", dummyUserID, len(msgBytes))
+		log.Printf("📖 User %d received %d bytes", userID, len(msgBytes))
 
 		var IncomingMessage IncomingMessage
 		if err := json.Unmarshal(msgBytes, &IncomingMessage); err != nil {
@@ -128,7 +134,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			continue
 		}
 
-		log.Printf("📨 Received message type: %s from user %d", IncomingMessage.Type, dummyUserID)
+		log.Printf("📨 Received message type: %s from user %d", IncomingMessage.Type, userID)
 
 		//MESSAGES TYPES FOR TESTING
 		switch IncomingMessage.Type {
@@ -136,7 +142,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			// For now, let's just echo the message back to test
 			response := OutgoingMessage{
 				Type:      "message",
-				From:      dummyUserID,
+				From:      userID,
 				To:        IncomingMessage.To,
 				Content:   IncomingMessage.Content,
 				TimeStamp: time.Now().Format("2006-01-02 15:04:05"),
@@ -152,19 +158,19 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			ClientsMutex.Unlock()
 
 		case "typing":
-			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", dummyUserID, IncomingMessage.Room, IncomingMessage.IsTyping)
+			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", userID, IncomingMessage.Room, IncomingMessage.IsTyping)
 			ClientsMutex.Lock()
 			if members, ok := Rooms[IncomingMessage.Room]; ok {
 				log.Printf("🏠 Room %s has %d members for typing indicator", IncomingMessage.Room, len(members))
 				for memberID := range members {
-					if memberID == dummyUserID {
+					if memberID == userID {
 						continue
 					}
 
 					if conn, ok := Clients[memberID]; ok {
 						outgoing := OutgoingMessage{
 							Type:     "typing_indicator",
-							From:     dummyUserID,
+							From:     userID,
 							Room:     IncomingMessage.Room,
 							IsTyping: IncomingMessage.IsTyping,
 						}
@@ -182,21 +188,21 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			ClientsMutex.Unlock()
 		case "join_room":
 			ClientsMutex.Lock()
-			JoinRoom(dummyUserID, IncomingMessage.Room)
+			JoinRoom(userID, IncomingMessage.Room)
 			ClientsMutex.Unlock()
 
 			// Send chat history from database when joining room
-			if conn, ok := Clients[dummyUserID]; ok {
-				sendChatHistory(db, conn, IncomingMessage.Room, dummyUserID)
+			if conn, ok := Clients[userID]; ok {
+				sendChatHistory(db, conn, IncomingMessage.Room, userID)
 			}
 
 		case "leave_room":
 			ClientsMutex.Lock()
-			LeaveRoom(dummyUserID, IncomingMessage.Room)
+			LeaveRoom(userID, IncomingMessage.Room)
 			ClientsMutex.Unlock()
 
 		case "chat_message":
-			processMessage(db, dummyUserID, IncomingMessage)
+			processMessage(db, userID, IncomingMessage)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
@@ -231,12 +237,13 @@ func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
 
 	// Determine message type based on room name
 	if strings.HasPrefix(msg.Room, "group_") {
-		// Group message: extract group ID from room name like "group_1"
-		groupID := 1 // Default group
-		if msg.Room == "group_1" {
-			groupID = 1
+		// Group message: extract group ID from room name like "group_1", "group_2", etc.
+		var groupID int
+		_, err := fmt.Sscanf(msg.Room, "group_%d", &groupID)
+		if err != nil {
+			log.Printf("❌ Error parsing group ID from room '%s': %v", msg.Room, err)
+			return
 		}
-		// Add more group parsing logic here if needed
 
 		// Save to group_messages table
 		messageID, timestamp, err = models.SaveGroupMessage(db, groupID, senderID, msg.Content)
@@ -309,9 +316,16 @@ func sendChatHistory(db *sql.DB, conn *websocket.Conn, room string, userID int) 
 	var err error
 
 	// Determine room type and fetch appropriate history
-	if room == "group_1" {
-		// Group chat history
-		messages, err = models.GetGroupChatHistory(db, 1, 20)
+	if strings.HasPrefix(room, "group_") {
+		// Group chat history: parse group ID from room name
+		var groupID int
+		_, err := fmt.Sscanf(room, "group_%d", &groupID)
+		if err != nil {
+			log.Printf("❌ Failed to parse group ID from room '%s': %v", room, err)
+			return
+		}
+
+		messages, err = models.GetGroupChatHistory(db, groupID, 20)
 		if err != nil {
 			log.Printf("❌ Failed to fetch group chat history: %v", err)
 			return

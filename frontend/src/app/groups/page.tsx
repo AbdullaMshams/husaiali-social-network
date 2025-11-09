@@ -4,6 +4,13 @@ import { useState, useEffect } from 'react';
 import * as groupService from '@/services/groupService';
 import type { Group, GroupDetails, JoinRequest, Invitation } from '@/services/groupService';
 import { useAuth } from '@/context/AuthContext';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { CheckCircle2, XCircle, ChevronsUpDown, Check, Search } from 'lucide-react';
 
 export default function GroupsPage() {
   // Load current user from localStorage (read-only)
@@ -23,6 +30,36 @@ const currentUserId = user?.id;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterValue, setFilterValue] = useState('latest');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  //Filter options
+  const filters = [
+    {value: 'latest', label: 'Latest Created'},
+    {value: 'popular', label: 'Most Popular'}
+  ]
+
+  //Filter and sort groups based on search query and filter
+  const sortedGroups = groups ? [...groups]
+    .filter(group => {
+      // Filter by search query
+      if (!searchQuery) return true;
+      return group.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+             group.description.toLowerCase().includes(searchQuery.toLowerCase());
+    })
+    .sort((a, b) => {
+      console.log('🔍 Sorting with filter:', filterValue);
+      if (filterValue === 'latest'){
+        // Sort by created_at DESC (newest first)
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      } else if (filterValue === 'popular') {
+        // Sort by member_count DESC (most members first)
+        console.log(`Comparing: Group "${a.title}" (${a.member_count} members) vs Group "${b.title}" (${b.member_count} members)`);
+        return b.member_count - a.member_count;
+      }
+      return 0;
+    }) : null;
 
   // Load groups on mount
   useEffect(() => {
@@ -33,6 +70,8 @@ const currentUserId = user?.id;
   const loadGroups = async () => {
     try {
       const data = await groupService.getAllGroups();
+      console.log('📦 Groups data from backend:', data);
+      console.log('📊 Member counts:', data.map(g => ({ title: g.title, member_count: g.member_count })));
       setGroups(data);
     } catch (err) {
       setError('Failed to load groups');
@@ -72,6 +111,9 @@ const currentUserId = user?.id;
     setError('');
     try {
       const details = await groupService.getGroupDetails(groupId);
+      console.log('📊 Group Details:', details);
+      console.log('👥 Members:', details.members);
+      console.log('👤 Current User ID:', currentUserId);
       setSelectedGroup(details);
 
       // If user is owner, load join requests
@@ -162,54 +204,156 @@ const currentUserId = user?.id;
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Current User Display */}
-        <div className="bg-purple-600 text-white rounded-lg p-4 mb-6">
-          <h2 className="text-2xl font-bold">👤 Current User: User {currentUserId}</h2>
-          <p className="text-sm opacity-90">
-            {currentUserId === 1 ? '(Admin/Owner - can create groups)' : '(Regular User - can join groups)'}
-          </p>
+    <div className="min-h-screen bg-background p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header Section */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-4xl font-heading text-foreground mb-2">Discover Groups</h1>
+            <p className="text-foreground/60 font-base">Find and join communities that interest you</p>
+          </div>
+
+          {/* Filter Combobox and Create Button */}
+          <div className="flex items-center gap-4">
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="neutral"
+                  role="combobox"
+                  aria-expanded={filterOpen}
+                  className="w-[200px] justify-between"
+                >
+                  {filters.find(f => f.value === filterValue)?.label || "Select filter..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[200px] p-0">
+                <Command>
+                  <CommandList>
+                    <CommandGroup>
+                      {filters.map((filter) => (
+                        <CommandItem
+                          key={filter.value}
+                          value={filter.value}
+                          onSelect={(currentValue) => {
+                            setFilterValue(currentValue);
+                            setFilterOpen(false);
+                          }}
+                        >
+                          <Check
+                            className={filterValue === filter.value ? "opacity-100" : "opacity-0"}
+                          />
+                          {filter.label}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            <button
+              onClick={() => setShowCreateForm(!showCreateForm)}
+              className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+            >
+              {showCreateForm ? '✕ Cancel' : '+ Create Group'}
+            </button>
+          </div>
         </div>
 
-        <h1 className="text-4xl font-bold mb-8 text-gray-900">Group Management</h1>
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-foreground/50" />
+            <Input
+              type="text"
+              placeholder="Search groups by name or description..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 shadow-shadow"
+            />
+          </div>
+        </div>
 
         {/* Notifications */}
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
-          </div>
+          <Alert variant="destructive" className="mb-6">
+            <XCircle />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
         {success && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
-            {success}
+          <Alert className="mb-6 bg-green-400">
+            <CheckCircle2 />
+            <AlertDescription>{success}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Create Group Form */}
+        {showCreateForm && (
+          <div className="bg-white border-2 border-border rounded-base p-6 mb-6 shadow-shadow">
+            <form onSubmit={handleCreateGroup} className="space-y-4">
+              <div>
+                <label className="block text-foreground font-heading mb-2">Group Name</label>
+                <input
+                  type="text"
+                  value={newGroupTitle}
+                  onChange={(e) => setNewGroupTitle(e.target.value)}
+                  className="w-full px-4 py-3 bg-background border-2 border-border rounded-base text-foreground font-base focus:ring-2 focus:ring-ring outline-none transition"
+                  placeholder="Enter group name..."
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-foreground font-heading mb-2">Description</label>
+                <textarea
+                  value={newGroupDescription}
+                  onChange={(e) => setNewGroupDescription(e.target.value)}
+                  className="w-full px-4 py-3 bg-background border-2 border-border rounded-base text-foreground font-base focus:ring-2 focus:ring-ring outline-none transition resize-none"
+                  rows={3}
+                  placeholder="What's this group about?"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Creating...' : 'Create Group'}
+              </button>
+            </form>
           </div>
         )}
 
         {/* Invitations Section */}
         {invitations.length > 0 && (
-          <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-6 mb-6">
-            <h2 className="text-xl font-bold mb-4 text-gray-900">📩 Your Invitations ({invitations.length})</h2>
+          <div className="bg-yellow-100 border-2 border-border rounded-base p-6 mb-6 shadow-shadow">
+            <h2 className="text-xl font-heading mb-4 text-foreground flex items-center gap-2">
+              📩 Pending Invitations
+              <span className="bg-main text-main-foreground text-sm px-2 py-1 rounded-base border-2 border-border">{invitations.length}</span>
+            </h2>
             <div className="space-y-3">
               {invitations.map(inv => (
-                <div key={inv.id} className="bg-white p-4 rounded-lg shadow flex justify-between items-center">
+                <div key={inv.id} className="bg-background p-4 rounded-base border-2 border-border flex justify-between items-center">
                   <div>
-                    <h3 className="font-semibold text-gray-900">{inv.group_title}</h3>
-                    <p className="text-sm text-gray-600">Invited on {new Date(inv.created_at).toLocaleDateString()}</p>
+                    <h3 className="font-heading text-foreground">{inv.group_title}</h3>
+                    <p className="text-sm text-foreground/60 font-base">Invited {new Date(inv.created_at).toLocaleDateString()}</p>
                   </div>
-                  <div className="space-x-2">
-                    <button
+                  <div className="flex gap-2">
+                    <Button
                       onClick={() => handleAcceptInvitation(inv.id)}
-                      className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
+                      size="sm"
+                      className="bg-green-400"
                     >
                       Accept
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() => handleDeclineInvitation(inv.id)}
-                      className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
+                      size="sm"
+                      variant="neutral"
                     >
                       Decline
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -217,197 +361,121 @@ const currentUserId = user?.id;
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left Column: Groups List */}
-          <div>
-            <div className="bg-white rounded-lg shadow p-6 mb-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-gray-900">All Groups</h2>
-                <button
-                  onClick={() => setShowCreateForm(!showCreateForm)}
-                  className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
-                >
-                  {showCreateForm ? 'Cancel' : '+ Create Group'}
-                </button>
-              </div>
-
-              {/* Create Group Form */}
-              {showCreateForm && (
-                <form onSubmit={handleCreateGroup} className="mb-6 p-4 bg-gray-50 rounded-lg">
-                  <div className="mb-4">
-                    <label className="block text-gray-700 font-semibold mb-2">Group Title</label>
-                    <input
-                      type="text"
-                      value={newGroupTitle}
-                      onChange={(e) => setNewGroupTitle(e.target.value)}
-                      className="w-full px-3 py-2 border rounded text-gray-900"
-                      required
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className="block text-gray-700 font-semibold mb-2">Description</label>
-                    <textarea
-                      value={newGroupDescription}
-                      onChange={(e) => setNewGroupDescription(e.target.value)}
-                      className="w-full px-3 py-2 border rounded text-gray-900"
-                      rows={3}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="bg-green-500 text-white px-6 py-2 rounded hover:bg-green-600 disabled:bg-gray-400"
-                  >
-                    {loading ? 'Creating...' : 'Create Group'}
-                  </button>
-                </form>
-              )}
-
-              {/* Groups List */}
-              <div className="space-y-3">
-                {groups === null ? (
-  <p className="text-gray-600">Loading groups...</p>
-) : groups.length === 0 ? (
-  <p className="text-gray-600">No groups yet. Create one!</p>
-) : (
-  groups.map(group => (
-                    <div
-                      key={group.id}
-                      className="border-2 border-gray-200 p-4 rounded-lg hover:border-blue-400 cursor-pointer transition relative"
-                      onClick={() => handleViewGroup(group.id)}
+        {/* Groups Grid - Neobrutalism Style */}
+        <div className="mb-8">
+          <h2 className="text-2xl font-heading text-foreground mb-6">All Groups</h2>
+          {sortedGroups === null ? (
+            <div className="text-center py-12">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-border mx-auto"></div>
+              <p className="text-foreground/60 mt-4 font-base">Loading groups...</p>
+            </div>
+          ) : sortedGroups.length === 0 ? (
+            <div className="text-center py-12 bg-background border-2 border-border rounded-base">
+              <p className="text-foreground font-base text-lg">No groups yet. Be the first to create one!</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+              {sortedGroups.map(group => (
+                <Popover key={group.id} onOpenChange={(open) => { if (open) handleViewGroup(group.id) }}>
+                  <PopoverTrigger asChild>
+                    <Card
+                      className="relative cursor-pointer hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all duration-200 p-0 gap-0"
                     >
+                      <CardContent className="p-4">
+                        {/* Group Avatar/Icon */}
+                        <div className="aspect-square bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 rounded-base flex items-center justify-center mb-3 border-2 border-border">
+                          <span className="text-5xl font-heading text-white drop-shadow-lg">
+                            {group.title.charAt(0).toUpperCase()}
+                          </span>
+                        </div>
+
+                        {/* Group Name */}
+                        <h3 className="font-heading text-foreground text-center text-sm truncate mb-1">
+                          {group.title}
+                        </h3>
+
+                        {/* Description/Subtext */}
+                        <p className="text-foreground/60 text-xs text-center font-base">
+                          Click to explore
+                        </p>
+                      </CardContent>
+
                       {/* Owner Badge */}
                       {isOwner(group) && (
-                        <span className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 text-xs px-2 py-1 rounded font-semibold">
-                          👑 YOU OWN THIS
-                        </span>
+                        <div className="absolute -top-3 -right-3 bg-yellow-400 border-2 border-border rounded-full w-10 h-10 flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] z-10">
+                          <span className="text-lg">👑</span>
+                        </div>
                       )}
-                      <h3 className="font-bold text-lg text-gray-900">{group.title}</h3>
-                      <p className="text-gray-600 text-sm">{group.description}</p>
-                      <div className="flex justify-between items-center mt-2">
-                        <p className="text-xs text-gray-500">Created {new Date(group.created_at).toLocaleDateString()}</p>
-                        <p className="text-xs text-gray-500">Owner ID: {group.owner_id}</p>
+                    </Card>
+                  </PopoverTrigger>
+
+                  <PopoverContent className="w-96 p-0" align="start" sideOffset={8}>
+                    {selectedGroup?.group.id === group.id ? (
+                      <div className="p-6 space-y-4">
+                        {/* Group Title */}
+                        <div>
+                          <h3 className="text-2xl font-heading text-foreground mb-2">{selectedGroup.group.title}</h3>
+                          <p className="text-foreground/70 font-base text-sm">{selectedGroup.group.description}</p>
+                        </div>
+
+                        {/* Members List */}
+                        <div>
+                          <h4 className="font-heading text-foreground mb-2 text-sm">
+                            Members ({selectedGroup.members?.length || 0})
+                          </h4>
+                          <div className="space-y-1 max-h-32 overflow-y-auto border-2 border-border rounded-base p-2 bg-background">
+                            {selectedGroup.members && selectedGroup.members.length > 0 ? (
+                              selectedGroup.members.map((member, index) => {
+                                console.log(`Member ${index + 1}:`, member);
+                                return (
+                                  <div key={member.id} className="text-xs font-base text-foreground flex items-center gap-2 py-1">
+                                    <span>• {member.firstName || 'Unknown'} {member.lastName || 'User'} (ID: {member.id})</span>
+                                    {member.id === currentUserId && <span className="bg-main text-main-foreground px-1 rounded text-[10px]">You</span>}
+                                  </div>
+                                );
+                              })
+                            ) : (
+                              <p className="text-foreground/40 text-xs">No members yet</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex gap-2 pt-2 border-t-2 border-border">
+                          {!isOwner(selectedGroup.group) && isMemberOfSelectedGroup() && (
+                            <Button asChild className="flex-1" size="sm">
+                              <a href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}>
+                                💬 Chat
+                              </a>
+                            </Button>
+                          )}
+                          {!isOwner(selectedGroup.group) && !isMemberOfSelectedGroup() && (
+                            <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} className="flex-1" size="sm">
+                              Join Group
+                            </Button>
+                          )}
+                          {isOwner(selectedGroup.group) && (
+                            <Button asChild className="flex-1" size="sm">
+                              <a href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}>
+                                💬 Open Chat
+                              </a>
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))
-                )}
-              </div>
+                    ) : (
+                      <div className="p-6 text-center">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground mx-auto mb-2"></div>
+                        <p className="text-foreground/60 text-sm font-base">Loading...</p>
+                      </div>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              ))}
             </div>
-          </div>
-
-          {/* Right Column: Group Details */}
-          <div>
-            {selectedGroup ? (
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex justify-between items-start mb-4">
-                  <h2 className="text-2xl font-bold text-gray-900">{selectedGroup.group.title}</h2>
-                  {isOwner(selectedGroup.group) && (
-                    <span className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-semibold">
-                      👑 Your Group
-                    </span>
-                  )}
-                </div>
-                <p className="text-gray-700 mb-6">{selectedGroup.group.description}</p>
-
-                <div className="mb-6">
-                  <h3 className="text-xl font-semibold mb-3 text-gray-900">
-                    👥 Members ({selectedGroup.members?.length || 0})
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedGroup.members && selectedGroup.members.length > 0 ? (
-                      selectedGroup.members.map(member => (
-                        <div key={member.id} className="bg-gray-50 p-3 rounded flex justify-between items-center">
-                          <div>
-                            <p className="font-semibold text-gray-900">
-                              {member.first_name} {member.last_name}
-                              {member.id === currentUserId && (
-                                <span className="ml-2 text-xs bg-blue-500 text-white px-2 py-1 rounded">YOU</span>
-                              )}
-                              {member.id === selectedGroup.group.owner_id && (
-                                <span className="ml-2 text-xs bg-yellow-400 text-yellow-900 px-2 py-1 rounded">OWNER</span>
-                              )}
-                            </p>
-                            <p className="text-sm text-gray-600">{member.email}</p>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-gray-500 text-sm">No members yet</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Join Requests (for owner only) */}
-                {isOwner(selectedGroup.group) && joinRequests.length > 0 && (
-                  <div className="mb-6">
-                    <h3 className="text-xl font-semibold mb-3 text-gray-900">📝 Join Requests ({joinRequests.length})</h3>
-                    <div className="space-y-2">
-                      {joinRequests.map(request => (
-                        <div key={request.id} className="bg-yellow-50 p-3 rounded flex justify-between items-center">
-                          <div>
-                            <p className="text-gray-900 font-semibold">User ID: {request.user_id}</p>
-                            <p className="text-xs text-gray-600">{new Date(request.created_at).toLocaleDateString()}</p>
-                          </div>
-                          <div className="space-x-2">
-                            <button
-                              onClick={() => handleAcceptRequest(request.id)}
-                              className="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600"
-                            >
-                              Accept
-                            </button>
-                            <button
-                              onClick={() => handleDeclineRequest(request.id)}
-                              className="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600"
-                            >
-                              Decline
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                {!isOwner(selectedGroup.group) && (
-                  <>
-                    {isMemberOfSelectedGroup() ? (
-                      // Member: Show Chat Room Button
-                      <a
-                        href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}
-                        className="bg-green-500 text-white px-6 py-3 rounded hover:bg-green-600 w-full flex items-center justify-center gap-2 font-semibold text-lg"
-                      >
-                        💬 Go to Group Chat Room
-                      </a>
-                    ) : (
-                      // Non-member: Show Join Button
-                      <button
-                        onClick={() => handleJoinGroup(selectedGroup.group.id)}
-                        className="bg-blue-500 text-white px-6 py-2 rounded hover:bg-blue-600 w-full"
-                      >
-                        Request to Join This Group
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {/* Owner: Show Chat Room Button */}
-                {isOwner(selectedGroup.group) && (
-                  <a
-                    href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}
-                    className="bg-green-500 text-white px-6 py-3 rounded hover:bg-green-600 w-full flex items-center justify-center gap-2 font-semibold text-lg"
-                  >
-                    💬 Go to Group Chat Room
-                  </a>
-                )}
-              </div>
-            ) : (
-              <div className="bg-white rounded-lg shadow p-6 text-center text-gray-500">
-                <p>Select a group to view details</p>
-              </div>
-            )}
-          </div>
+          )}
         </div>
+
       </div>
     </div>
   );

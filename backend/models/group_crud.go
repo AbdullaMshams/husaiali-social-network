@@ -12,6 +12,7 @@ type Group struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	CreatedAt   string `json:"created_at"`
+	MemberCount int    `json:"member_count"`
 }
 
 // CreateGroup inserts a new group into the database
@@ -38,11 +39,14 @@ func CreateGroup(db *sql.DB, ownerID int, title, description string) (int64, err
 	return groupID, nil
 }
 
-// GetAllGroups returns a list of all groups
+// GetAllGroups returns a list of all groups with member counts
 func GetAllGroups(db *sql.DB) ([]Group, error) {
-	query := `SELECT id, owner_id, title, description, created_at
-	FROM groups
-	ORDER BY created_at DESC`
+	query := `
+		SELECT g.id, g.owner_id, g.title, g.description, g.created_at, COUNT(gm.user_id) as member_count
+		FROM groups g
+		LEFT JOIN group_members gm ON g.id = gm.group_id
+		GROUP BY g.id
+	`
 
 	rows, err := db.Query(query)
 	if err != nil {
@@ -55,7 +59,7 @@ func GetAllGroups(db *sql.DB) ([]Group, error) {
 
 	for rows.Next() {
 		var g Group
-		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt)
+		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.MemberCount)
 		if err != nil {
 			return nil, err
 		}
