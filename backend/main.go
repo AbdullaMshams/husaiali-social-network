@@ -161,6 +161,11 @@ func main() {
 	router.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
 	router.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
 
+	// Serve static files (uploaded images)
+	router.HandleFunc("/uploads/", func(w http.ResponseWriter, r *http.Request) {
+		http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))).ServeHTTP(w, r)
+	})
+
 	// WebSocket route
 	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		HandleWS(w, r, db.DB)

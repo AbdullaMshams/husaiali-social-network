@@ -33,6 +33,8 @@ const currentUserId = user?.id;
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterValue, setFilterValue] = useState('latest');
   const [searchQuery, setSearchQuery] = useState('');
+  const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
 
   //Filter options
   const filters = [
@@ -87,6 +89,16 @@ const currentUserId = user?.id;
     }
   };
 
+  const handleCoverImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setCoverImage(file);
+      // Create preview URL
+      const previewUrl = URL.createObjectURL(file);
+      setCoverImagePreview(previewUrl);
+    }
+  };
+
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -94,10 +106,12 @@ const currentUserId = user?.id;
     setSuccess('');
 
     try {
-      await groupService.createGroup(newGroupTitle, newGroupDescription);
+      await groupService.createGroup(newGroupTitle, newGroupDescription, coverImage || undefined);
       setSuccess('Group created successfully!');
       setNewGroupTitle('');
       setNewGroupDescription('');
+      setCoverImage(null);
+      setCoverImagePreview(null);
       setShowCreateForm(false);
       loadGroups();
     } catch (err) {
@@ -314,6 +328,39 @@ const currentUserId = user?.id;
                   placeholder="What's this group about?"
                 />
               </div>
+
+              {/* Cover Image Upload */}
+              <div>
+                <label className="block text-foreground font-heading mb-2">Cover Image (Optional)</label>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCoverImageChange}
+                  className="cursor-pointer file:cursor-pointer file:mr-4 file:px-4 file:py-2 file:rounded-base file:border-2 file:border-border file:bg-main file:text-main-foreground file:font-base hover:file:bg-main/90"
+                />
+
+                {/* Image Preview */}
+                {coverImagePreview && (
+                  <div className="mt-3 relative w-full h-48 border-2 border-border rounded-base overflow-hidden">
+                    <img
+                      src={coverImagePreview}
+                      alt="Cover preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCoverImage(null);
+                        setCoverImagePreview(null);
+                      }}
+                      className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded-base text-xs border-2 border-border shadow-shadow hover:bg-red-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}
@@ -382,11 +429,21 @@ const currentUserId = user?.id;
                       className="relative cursor-pointer hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all duration-200 p-0 gap-0"
                     >
                       <CardContent className="p-4">
-                        {/* Group Avatar/Icon */}
-                        <div className="aspect-square bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 rounded-base flex items-center justify-center mb-3 border-2 border-border">
-                          <span className="text-5xl font-heading text-white drop-shadow-lg">
-                            {group.title.charAt(0).toUpperCase()}
-                          </span>
+                        {/* Group Cover Image or Avatar/Icon */}
+                        <div className="aspect-square rounded-base flex items-center justify-center mb-3 border-2 border-border overflow-hidden">
+                          {group.cover_image ? (
+                            <img
+                              src={`http://localhost:8082${group.cover_image}`}
+                              alt={group.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 flex items-center justify-center">
+                              <span className="text-5xl font-heading text-white drop-shadow-lg">
+                                {group.title.charAt(0).toUpperCase()}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Group Name */}

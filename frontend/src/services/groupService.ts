@@ -8,6 +8,7 @@ export interface Group {
   description: string;
   created_at: string;
   member_count: number;
+  cover_image: string;
 }
 
 export interface GroupMember {
@@ -61,11 +62,18 @@ export async function getAllGroups(): Promise<Group[]> {
 }
 
 // Create a new group
-export async function createGroup(title: string, description: string) {
+export async function createGroup(title: string, description: string, coverImage?: File) {
+  const formData = new FormData();
+  formData.append('title', title);
+  formData.append('description', description);
+  if (coverImage) {
+    formData.append('cover_image', coverImage);
+  }
+
   return fetchWithAuth(`${API_BASE}/groups/create`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, description }),
+    // Don't set Content-Type header - browser will set it automatically with boundary
+    body: formData,
   });
 }
 

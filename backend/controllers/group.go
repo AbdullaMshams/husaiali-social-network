@@ -4,10 +4,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"os"
 	"social-network-backend/backend/models"
 	"strconv"
+	"time"
 )
 
 // HandleCreateGroup handles POST /api/groups/create
@@ -40,27 +43,65 @@ func HandleCreateGroup(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// Decode request body
-		var payload struct {
-			Title       string `json:"title"`
-			Description string `json:"description"`
-		}
-
-		dec := json.NewDecoder(r.Body)
-		if err := dec.Decode(&payload); err != nil {
-			log.Printf("CreateGroup: bad request body: %v", err)
-			http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		// Parse multipart form data (max 10MB)
+		err = r.ParseMultipartForm(10 << 20) // 10 MB
+		if err != nil {
+			log.Printf("CreateGroup: failed to parse form: %v", err)
+			http.Error(w, `{"error":"invalid form data"}`, http.StatusBadRequest)
 			return
 		}
 
+		// Get form fields
+		title := r.FormValue("title")
+		description := r.FormValue("description")
+
 		// Basic validation
-		if payload.Title == "" {
+		if title == "" {
 			http.Error(w, `{"error":"title is required"}`, http.StatusBadRequest)
 			return
 		}
 
+		// Handle cover image upload (optional)
+		var coverImagePath string
+		file, header, err := r.FormFile("cover_image")
+		if err == nil {
+			// File was uploaded
+			defer file.Close()
+
+			// Generate unique filename
+			timestamp := fmt.Sprintf("%d", time.Now().Unix())
+			filename := fmt.Sprintf("%s_%s", timestamp, header.Filename)
+			filepath := fmt.Sprintf("uploads/groups/%s", filename)
+
+			// Create the file on disk
+			dst, err := os.Create(filepath)
+			if err != nil {
+				log.Printf("CreateGroup: failed to create file: %v", err)
+				http.Error(w, `{"error":"failed to save image"}`, http.StatusInternalServerError)
+				return
+			}
+			defer dst.Close()
+
+			// Copy uploaded file to destination
+			_, err = io.Copy(dst, file)
+			if err != nil {
+				log.Printf("CreateGroup: failed to save file: %v", err)
+				http.Error(w, `{"error":"failed to save image"}`, http.StatusInternalServerError)
+				return
+			}
+
+			coverImagePath = "/" + filepath
+			log.Printf("✅ Cover image saved: %s", coverImagePath)
+		} else if err != http.ErrMissingFile {
+			// Error other than missing file
+			log.Printf("CreateGroup: error reading file: %v", err)
+			http.Error(w, `{"error":"invalid file upload"}`, http.StatusBadRequest)
+			return
+		}
+		// If err == http.ErrMissingFile, coverImagePath stays empty (optional field)
+
 		// Call the model to create the group
-		groupID, err := models.CreateGroup(db, userID, payload.Title, payload.Description)
+		groupID, err := models.CreateGroup(db, userID, title, description, coverImagePath)
 		if err != nil {
 			log.Printf("CreateGroup: failed to create group: %v", err)
 			http.Error(w, fmt.Sprintf(`{"error":"failed to create group: %v"}`, err), http.StatusInternalServerError)

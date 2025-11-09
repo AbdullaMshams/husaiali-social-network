@@ -2,26 +2,40 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 )
 
 // Group represents a group in the social network
 type Group struct {
-	ID          int    `json:"id"`
-	OwnerID     int    `json:"owner_id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	CreatedAt   string `json:"created_at"`
-	MemberCount int    `json:"member_count"`
+	ID          int            `json:"id"`
+	OwnerID     int            `json:"owner_id"`
+	Title       string         `json:"title"`
+	Description string         `json:"description"`
+	CreatedAt   string         `json:"created_at"`
+	MemberCount int            `json:"member_count"`
+	CoverImage  sql.NullString `json:"-"`
+}
+
+// MarshalJSON customizes JSON serialization for Group
+func (g Group) MarshalJSON() ([]byte, error) {
+	type Alias Group
+	return json.Marshal(&struct {
+		*Alias
+		CoverImage string `json:"cover_image"`
+	}{
+		Alias:      (*Alias)(&g),
+		CoverImage: g.CoverImage.String,
+	})
 }
 
 // CreateGroup inserts a new group into the database
-func CreateGroup(db *sql.DB, ownerID int, title, description string) (int64, error) {
+func CreateGroup(db *sql.DB, ownerID int, title, description, coverImage string) (int64, error) {
 	query := `
-		INSERT INTO groups (owner_id, title, description, created_at)
-		VALUES (?, ?, ?, datetime('now'))
+		INSERT INTO groups (owner_id, title, description, cover_image, created_at)
+VALUES (?, ?, ?, ?, datetime('now'))
 	`
-	result, err := db.Exec(query, ownerID, title, description)
+	result, err := db.Exec(query, ownerID, title, description, coverImage)
 	if err != nil {
 		return 0, err
 	}
@@ -42,11 +56,11 @@ func CreateGroup(db *sql.DB, ownerID int, title, description string) (int64, err
 // GetAllGroups returns a list of all groups with member counts
 func GetAllGroups(db *sql.DB) ([]Group, error) {
 	query := `
-		SELECT g.id, g.owner_id, g.title, g.description, g.created_at, COUNT(gm.user_id) as member_count
-		FROM groups g
-		LEFT JOIN group_members gm ON g.id = gm.group_id
-		GROUP BY g.id
-	`
+    SELECT g.id, g.owner_id, g.title, g.description, g.created_at, g.cover_image, COUNT(gm.user_id) as member_count
+    FROM groups g
+    LEFT JOIN group_members gm ON g.id = gm.group_id
+    GROUP BY g.id
+`
 
 	rows, err := db.Query(query)
 	if err != nil {
@@ -59,7 +73,7 @@ func GetAllGroups(db *sql.DB) ([]Group, error) {
 
 	for rows.Next() {
 		var g Group
-		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.MemberCount)
+		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.CoverImage, &g.MemberCount)
 		if err != nil {
 			return nil, err
 		}
