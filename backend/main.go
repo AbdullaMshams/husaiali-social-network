@@ -161,6 +161,28 @@ func main() {
 	router.HandleFunc("/api/groups/invitations/accept", controllers.HandleAcceptInvitation(db.DB))
 	router.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
 
+	router.HandleFunc("/api/chats", controllers.HandleGetUserChats(db.DB))
+
+	// Catch-all for group nested routes - handle /api/groups/:id/messages
+	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {
+		// Only handle paths with /messages
+		if !strings.Contains(r.URL.Path, "/messages") {
+			http.NotFound(w, r)
+			return
+		}
+
+		// Route based on HTTP method
+		if r.Method == http.MethodGet || r.Method == http.MethodOptions {
+			controllers.HandleGetGroupMessages(db.DB)(w, r)
+		} else if r.Method == http.MethodPost {
+			controllers.HandleSendGroupMessage(db.DB)(w, r)
+		} else {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		}
+	})
+
+	
+
 	// Serve static files (uploaded images)
 	router.HandleFunc("/uploads/", func(w http.ResponseWriter, r *http.Request) {
 		http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))).ServeHTTP(w, r)
