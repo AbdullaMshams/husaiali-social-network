@@ -272,6 +272,27 @@ if err != nil {
 	return
 }
 
+if !isMember {
+	http.Error(w, `{"error":"not a member of this group"}`, http.StatusForbidden)
+	return
+}
 
+// Get group members
+members, err := models.GetGroupMembers(db, groupID)
+if err != nil {
+	log.Printf("GetGroupMembers: failed to get members: %v", err)
+	http.Error(w, `{"error":"failed to get members"}`, http.StatusInternalServerError)
+	return
+}
+
+// Return response
+resp := map[string]interface{}{
+	"success": true,
+	"members": members,
+}
+
+if err := json.NewEncoder(w).Encode(resp); err != nil {
+	log.Printf("GetGroupMembers: failed to encode response: %v", err)
+}
 	}
 }

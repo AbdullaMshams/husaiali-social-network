@@ -163,22 +163,28 @@ func main() {
 
 	router.HandleFunc("/api/chats", controllers.HandleGetUserChats(db.DB))
 
-	// Catch-all for group nested routes - handle /api/groups/:id/messages
+	// Catch-all for group nested routes - handle /api/groups/:id/messages and /api/groups/:id/members
 	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {
-		// Only handle paths with /messages
-		if !strings.Contains(r.URL.Path, "/messages") {
-			http.NotFound(w, r)
+		// Handle /messages paths
+		if strings.Contains(r.URL.Path, "/messages") {
+			if r.Method == http.MethodGet || r.Method == http.MethodOptions {
+				controllers.HandleGetGroupMessages(db.DB)(w, r)
+			} else if r.Method == http.MethodPost {
+				controllers.HandleSendGroupMessage(db.DB)(w, r)
+			} else {
+				http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			}
 			return
 		}
 
-		// Route based on HTTP method
-		if r.Method == http.MethodGet || r.Method == http.MethodOptions {
-			controllers.HandleGetGroupMessages(db.DB)(w, r)
-		} else if r.Method == http.MethodPost {
-			controllers.HandleSendGroupMessage(db.DB)(w, r)
-		} else {
-			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		// Handle /members paths
+		if strings.Contains(r.URL.Path, "/members") {
+			controllers.HandleGetGroupMembers(db.DB)(w, r)
+			return
 		}
+
+		// If not messages or members, return 404
+		http.NotFound(w, r)
 	})
 
 	

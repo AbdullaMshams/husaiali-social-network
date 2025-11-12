@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { getUserChats, type ChatGroup, type Message } from '@/services/chatService';
+import { getUserChats, getGroupMembers, type ChatGroup, type Message, type GroupMember } from '@/services/chatService';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function ChatsPage() {
   const [chats, setChats] = useState<ChatGroup[]>([]);
@@ -16,6 +18,9 @@ export default function ChatsPage() {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const currentRoomRef = useRef<string | null>(null);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState(false);
 
   // WebSocket connection
   useEffect(() => {
@@ -188,6 +193,18 @@ export default function ChatsPage() {
     }
   };
 
+  const loadGroupMembers = async (groupId: number) => {
+    try {
+      setLoadingMembers(true);
+      const members = await getGroupMembers(groupId);
+      setGroupMembers(members);
+    } catch (err) {
+      console.error('Failed to load members:', err);
+    } finally {
+      setLoadingMembers(false);
+    }
+  };
+
   // Get the selected chat object
   const selectedChat = chats.find(chat => chat.id === selectedChatId);
 
@@ -297,7 +314,18 @@ export default function ChatsPage() {
             <>
               {/* Chat Header */}
               <div className="p-4 border-b-4 border-border">
-                <h2 className="text-xl font-heading text-foreground">{selectedChat.title}</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-heading text-foreground">{selectedChat.title}</h2>
+                  <button
+                    onClick={() => {
+                      setIsSheetOpen(true);
+                      if (selectedChatId) loadGroupMembers(selectedChatId);
+                    }}
+                    className="px-4 py-2 bg-background border-4 border-border rounded-base font-heading hover:translate-x-1 transition-transform"
+                  >
+                    Members
+                  </button>
+                </div>
               </div>
 
               {/* Messages Area */}
@@ -370,6 +398,50 @@ export default function ChatsPage() {
           )}
         </div>
       </div>
+
+      {/* Members Sheet */}
+      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+        <SheetContent side="right" className="w-[400px]">
+          <SheetHeader>
+            <SheetTitle className="font-heading text-2xl">Group Members</SheetTitle>
+          </SheetHeader>
+
+          {loadingMembers && (
+            <div className="flex justify-center p-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
+            </div>
+          )}
+
+          {!loadingMembers && (
+            <div className="mt-6 space-y-3">
+              {groupMembers.map((member) => (
+                <div key={member.id} className="flex items-center justify-between p-3 border-4 border-border rounded-base bg-background">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
+                      <AvatarFallback className="bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-heading">
+                        {member.firstName.charAt(0)}{member.lastName.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+
+                    <div>
+                      <p className="font-heading text-foreground">{member.firstName} {member.lastName}</p>
+                      <p className="text-sm text-foreground/60 font-base">{member.email}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => window.location.href = `/profile/${member.id}`}
+                    className="px-3 py-1 bg-main text-main-foreground border-2 border-border rounded-base font-base text-sm hover:translate-x-1 transition-transform"
+                  >
+                    Profile
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

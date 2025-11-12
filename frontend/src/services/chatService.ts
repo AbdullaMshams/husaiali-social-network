@@ -35,6 +35,18 @@ export interface SendMessageResponse {
   timestamp: string;
 }
 
+export interface GroupMember {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface GroupMembersResponse {
+  success: boolean;
+  members: GroupMember[];
+}
+
 // Helper for requests with session cookies
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const response = await fetch(url, {
@@ -76,4 +88,12 @@ export async function sendGroupMessage(
     },
     body: JSON.stringify({ content }),
   });
+}
+
+// Get members of a specific group
+export async function getGroupMembers(groupId: number): Promise<GroupMember[]> {
+  const data: GroupMembersResponse = await fetchWithAuth(
+    `${API_BASE}/groups/${groupId}/members`
+  );
+  return data.members || [];
 }
