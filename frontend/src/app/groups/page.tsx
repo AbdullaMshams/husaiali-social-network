@@ -97,8 +97,9 @@ const currentUserId = user?.id;
     try {
       await groupService.requestJoinGroup(groupId);
       setSuccess('Join request sent!');
-    } catch (err: any) {
-      if (err.message.includes('already a member')) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('already a member')) {
         setError('You are already a member of this group');
       } else {
         setError('Failed to send join request. You may have already requested to join.');

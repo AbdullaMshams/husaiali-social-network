@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 
 type Post = {
   id: number;
@@ -14,37 +15,38 @@ type Post = {
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8082";
 
 export default function PostsPage() {
-  const [userId, setUserId] = useState<string>("1");
   const [content, setContent] = useState("");
   const [visibility, setVisibility] = useState<"public" | "followers">("public");
   const [image, setImage] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
-
-  const headers = {};
+  const { user, isLoading } = useAuth();
 
   async function loadFeed() {
     setError(null);
     try {
       const res = await fetch(`${BACKEND}/api/posts/feed?limit=20`, {
         method: "GET",
-  headers,
-  cache: "no-store",
-  credentials: "include"
+        cache: "no-store",
+        credentials: "include",
       });
       if (!res.ok) throw new Error(`Feed error: ${res.status}`);
       const data: Post[] = await res.json();
       setPosts(data);
-    } catch (e: any) {
-      setError(e.message || "Failed to load feed");
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to load feed";
+      setError(msg);
     }
   }
 
   useEffect(() => {
-    loadFeed();
+    // Only load when auth state is resolved
+    if (!isLoading) {
+      loadFeed();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [isLoading]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,7 +60,6 @@ export default function PostsPage() {
 
       const res = await fetch(`${BACKEND}/api/posts`, {
         method: "POST",
-        headers,
         body: form,
         credentials: "include",
       });
@@ -68,11 +69,30 @@ export default function PostsPage() {
       setContent("");
       setImage(null);
       setVisibility("public");
-    } catch (e: any) {
-      setError(e.message || "Failed to create post");
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to create post";
+      setError(msg);
     } finally {
       setLoading(false);
     }
+  }
+
+  if (isLoading) {
+    return (
+      <div style={{ maxWidth: 800, margin: "20px auto", padding: 16 }}>
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div style={{ maxWidth: 800, margin: "20px auto", padding: 16 }}>
+        <h1>Posts</h1>
+        <p>You need to be logged in to view and create posts.</p>
+        <a href="/login" style={{ color: "#2563eb" }}>Go to Login</a>
+      </div>
+    );
   }
 
   return (
@@ -81,17 +101,8 @@ export default function PostsPage() {
       <p style={{ color: "#666" }}>
         Backend: <code>{BACKEND}</code>
       </p>
-
       <div style={{ marginBottom: 16, display: "flex", gap: 8, alignItems: "center" }}>
-        <label>
-          Acting user ID:&nbsp;
-          <input
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="1"
-            style={{ width: 80 }}
-          />
-        </label>
+        <span style={{ fontSize: 14, color: "#555" }}>Logged in as: {user.email}</span>
         <button onClick={loadFeed}>Reload feed</button>
       </div>
 
@@ -107,7 +118,10 @@ export default function PostsPage() {
           <div>
             <label>
               Visibility:&nbsp;
-              <select value={visibility} onChange={(e) => setVisibility(e.target.value as any)}>
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as "public" | "followers")}
+              >
                 <option value="public">Public</option>
                 <option value="followers">Followers</option>
               </select>

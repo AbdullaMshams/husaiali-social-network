@@ -94,7 +94,7 @@ func main() {
 	if _, err := os.Stat(uploadsDir); os.IsNotExist(err) {
 		_ = os.MkdirAll(uploadsDir, 0o755)
 	}
-	http.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
+	router.Handle("/uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))))
 
 	// Posts API
 	router.HandleFunc("/api/posts", controllers.HandleCreatePost)                   // POST only
@@ -118,7 +118,7 @@ func main() {
 	})
 
 	// User posts
-	http.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
+	router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
 		// /api/users/:id/posts
 		if filepath.Base(r.URL.Path) == "posts" {
 			controllers.HandleGetUserPosts(w, r)
@@ -186,14 +186,19 @@ func main() {
 		proxy.ServeHTTP(w, r)
 	})
 
-	log.Println("🚀 Server starting on :8082")
+	port := os.Getenv("PORT")
+	if strings.TrimSpace(port) == "" {
+		port = "8082"
+	}
+
+	log.Printf("🚀 Server starting on :%s", port)
 	log.Println("📝 Available endpoints:")
 	log.Println("   GET  / - Home page")
 	log.Println("   POST /api/login - User login")
 	log.Println("   GET  /api/users - Get all users")
 	log.Println("   WS   /ws - WebSocket connection")
 
-	log.Fatal(http.ListenAndServe(":8082", handler))
+	log.Fatal(http.ListenAndServe(":"+port, handler))
 }
 
 // handleHome shows server info
