@@ -1,64 +1,124 @@
 package models
 
-import "database/sql"
+import (
+	"database/sql"
+	"time"
+)
 
 type Follow struct {
-	ID         int    `json:"id"`
-	FollowerID int    `json:"follower_id"`
-	FollowedID int    `json:"followed_id"`
-	Status     string `json:"status"` // "pending", "accepted", "blocked"
-	CreatedAt  int64  `json:"created_at"`
+	ID         int       `json:"id"`
+	FollowerID int       `json:"follower_id"`
+	FolloweeID int       `json:"followee_id"`
+	Status     string    `json:"status"` // "pending", "accepted", "blocked"
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-func AddFollow(db *sql.DB, followerID, followedID int) error {
-	_, err := db.Exec(`INSERT OR IGNORE INTO follows (follower_id, followed_id) VALUES (?, ?)`, followerID, followedID)
+func FollowUser(db *sql.DB, followerID, followeeID int) error {
+	var isPublic int
+	err := db.QueryRow(`SELECT is_public FROM users WHERE id = ?`, followeeID).Scan(&isPublic)
+	if err != nil {
+		return err
+	}
+
+	status := "pending"
+	if isPublic == 1 {
+		status = "accepted"
+	}
+
+	_, err = db.Exec(`
+        INSERT OR IGNORE INTO follows (follower_id, followee_id, status)
+        VALUES (?, ?, ?)`, followerID, followeeID, status)
 	return err
 }
 
-func RemoveFollow(db *sql.DB, followerID, followedID int) error {
-	_, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followed_id = ?`, followerID, followedID)
+func RespondToFollowRequest(db *sql.DB, followerID, followeeID int, accept bool) error {
+	status := "declined"
+	if accept {
+		status = "accepted"
+	}
+
+	_, err := db.Exec(`
+		UPDATE follows
+		SET status = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE follower_id = ? AND followee_id = ?`, status, followerID, followeeID)
 	return err
 }
 
-func FollowUser(db *sql.DB, followerID, followedID int) error {
-    var isPublic int
-    err := db.QueryRow(`SELECT is_public FROM users WHERE id = ?`, followedID).Scan(&isPublic)
+// func GetFollowers(db *sql.DB, userID int) ([]Follow, error) {
+// 	rows, err := db.Query(`
+// 		SELECT id, follower_id, followee_id, status, created_at, updated_at
+// 		FROM follows
+// 		WHERE followee_id = ? AND status = 'accepted'`, userID)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	defer rows.Close()
+
+// 	var follows []Follow
+// 	for rows.Next() {
+// 		var f Follow
+// 		if err := rows.Scan(&f.ID, &f.FollowerID, &f.FolloweeID, &f.Status, &f.CreatedAt, &f.UpdatedAt); err != nil {
+// 			return nil, err
+// 		}
+// 		follows = append(follows, f)
+// 	}
+// 	return follows, nil
+// }
+
+func UnfollowUser(db *sql.DB, followerID, followeeID int) (int64 , error) {
+	res, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followee_id = ?`, followerID, followeeID)
     if err != nil {
-        return err
+        return 0 , err
     }
 
-    if isPublic == 1 {
-        // Directly follow
-        _, err := db.Exec(`INSERT OR IGNORE INTO follows (follower_id, followed_id) VALUES (?, ?)`, followerID, followedID)
-        return err
-    }
-
-    // Otherwise create a follow request
-    _, err = db.Exec(`INSERT OR IGNORE INTO follows (follower_id, followed_id, status) VALUES (?, ?, 'pending')`, followerID, followedID)
-    return err
+    rows, _ := res.RowsAffected()
+	return rows, nil
 }
 
-func RespondToFollowRequest(db *sql.DB, followerID, followedID int, accept bool) error {
-    if accept {
-        tx, err := db.Begin()
-        if err != nil {
-            return err
-        }
-        defer tx.Rollback()
 
-        _, err = tx.Exec(`UPDATE follows SET status = 'accepted' WHERE follower_id = ? AND followed_id = ?`, followerID, followedID)
-        if err != nil {
-            return err
-        }
+func GetFollowing(db *sql.DB, userID int) ([]User, error) {
+	rows, err := db.Query(`
+		SELECT u.id, u.nickname, u.email, u.is_public
+		FROM follows f
+		JOIN users u ON f.followee_id = u.id
+		WHERE f.follower_id = ? AND f.status = 'accepted'
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
-        return tx.Commit()
-    }
-
-    _, err := db.Exec(`UPDATE follow_requests SET status = 'declined' WHERE sender_id = ? AND receiver_id = ?`, followerID, followedID)
-    return err
+	var users []User
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.IsPublic); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
 }
 
-func UnfollowUser(db *sql.DB, followerID, followedID int) error {
-	_, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followed_id = ?`, followerID, followedID)
-	return err
+func GetFollowers(db *sql.DB, userID int) ([]User, error) {
+	rows, err := db.Query(`
+		SELECT u.id, u.nickname, u.email, u.is_public
+		FROM follows f
+		JOIN users u ON f.follower_id = u.id
+		WHERE f.followee_id = ? AND f.status = 'accepted'
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []User
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.IsPublic); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
 }
