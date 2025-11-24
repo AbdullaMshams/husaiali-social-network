@@ -142,6 +142,44 @@ func main() {
 	}
 
 
+	//following system
+	// router.HandleFunc("/api/follows", nil)
+	// router.HandleFunc("/api/follows", nil)
+	// router.HandleFunc("/api/follows", nil)
+
+
+	// Use specific handlers
+router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
+    path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
+    parts := strings.Split(strings.Trim(path, "/"), "/")
+
+    switch {
+    case len(parts) == 1 && r.Method == http.MethodPost:
+        controllers.FollowUserHandler(dbConn)(w, r)
+    case len(parts) == 1 && r.Method == http.MethodDelete:
+        controllers.UnfollowHandler(dbConn)(w, r)
+    case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
+        controllers.RespondToFollowHandler(dbConn)(w, r)
+    default:
+        http.NotFound(w, r)
+    }
+})
+
+// User-specific follower lists
+router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
+    path := strings.TrimPrefix(r.URL.Path, "/api/users/")
+    parts := strings.Split(strings.Trim(path, "/"), "/")
+
+    switch {
+    case len(parts) == 2 && parts[1] == "followers":
+        controllers.ListFollowersHandler(dbConn)(w, r)
+    case len(parts) == 2 && parts[1] == "following":
+        controllers.ListFollowingHandler(dbConn)(w, r)
+    default:
+        http.NotFound(w, r)
+    }
+})
+
 	// Group routes
 	router.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
 		handleGetGroups(w, r, db.DB) // Get available groups
