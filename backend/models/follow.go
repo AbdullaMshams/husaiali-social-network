@@ -9,11 +9,16 @@ type Follow struct {
 	ID         int       `json:"id"`
 	FollowerID int       `json:"follower_id"`
 	FolloweeID int       `json:"followee_id"`
-	Status     string    `json:"status"` // "pending", "accepted", "blocked"
+	Status     string    `json:"status"` // "pending", "accepted", "declined"
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
+// ============================================================================
+// FOLLOW / UNFOLLOW ACTIONS
+// ============================================================================
+
+// FollowUser creates a follow relationship (auto-accepts if public account)
 func FollowUser(db *sql.DB, followerID, followeeID int) error {
 	var isPublic int
 	err := db.QueryRow(`SELECT is_public FROM users WHERE id = ?`, followeeID).Scan(&isPublic)
@@ -32,6 +37,7 @@ func FollowUser(db *sql.DB, followerID, followeeID int) error {
 	return err
 }
 
+// RespondToFollowRequest accepts or declines a follow request
 func RespondToFollowRequest(db *sql.DB, followerID, followeeID int, accept bool) error {
 	status := "declined"
 	if accept {
@@ -45,45 +51,34 @@ func RespondToFollowRequest(db *sql.DB, followerID, followeeID int, accept bool)
 	return err
 }
 
-// func GetFollowers(db *sql.DB, userID int) ([]Follow, error) {
-// 	rows, err := db.Query(`
-// 		SELECT id, follower_id, followee_id, status, created_at, updated_at
-// 		FROM follows
-// 		WHERE followee_id = ? AND status = 'accepted'`, userID)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-// 	defer rows.Close()
-
-// 	var follows []Follow
-// 	for rows.Next() {
-// 		var f Follow
-// 		if err := rows.Scan(&f.ID, &f.FollowerID, &f.FolloweeID, &f.Status, &f.CreatedAt, &f.UpdatedAt); err != nil {
-// 			return nil, err
-// 		}
-// 		follows = append(follows, f)
-// 	}
-// 	return follows, nil
-// }
-
-func UnfollowUser(db *sql.DB, followerID, followeeID int) (int64 , error) {
+// UnfollowUser removes a follow relationship
+func UnfollowUser(db *sql.DB, followerID, followeeID int) (int64, error) {
 	res, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followee_id = ?`, followerID, followeeID)
-    if err != nil {
-        return 0 , err
-    }
+	if err != nil {
+		return 0, err
+	}
 
-    rows, _ := res.RowsAffected()
+	rows, _ := res.RowsAffected()
 	return rows, nil
 }
 
+// ============================================================================
+// FOLLOWER / FOLLOWING LISTS (FIXED - Returns proper User struct)
+// ============================================================================
 
+// GetFollowing returns list of users that the given user is following
 func GetFollowing(db *sql.DB, userID int) ([]User, error) {
-	rows, err := db.Query(`
-		SELECT u.id, u.nickname, u.email, u.is_public
+	query := `
+		SELECT 
+			u.id, u.email, u.password_hash, u.first_name, u.last_name, 
+			u.date_of_birth, u.nickname, u.about_me, u.avatar, u.is_public, u.created_at
 		FROM follows f
 		JOIN users u ON f.followee_id = u.id
 		WHERE f.follower_id = ? AND f.status = 'accepted'
-	`, userID)
+		ORDER BY f.created_at DESC
+	`
+
+	rows, err := db.Query(query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -92,21 +87,50 @@ func GetFollowing(db *sql.DB, userID int) ([]User, error) {
 	var users []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.IsPublic); err != nil {
+		var nickname sql.NullString
+		var aboutMe sql.NullString
+		var avatarPath sql.NullString
+		var isPublicInt int
+
+		err := rows.Scan(
+			&u.ID, &u.Email, &u.PasswordHash, &u.FirstName, &u.LastName,
+			&u.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+			&isPublicInt, &u.CreatedAt,
+		)
+		if err != nil {
 			return nil, err
 		}
+
+		// Map nullable fields
+		if nickname.Valid {
+			u.Nickname = &nickname.String
+		}
+		if aboutMe.Valid {
+			u.AboutMe = &aboutMe.String
+		}
+		if avatarPath.Valid {
+			u.AvatarPath = &avatarPath.String
+		}
+		u.IsPublic = isPublicInt == 1
+
 		users = append(users, u)
 	}
 	return users, rows.Err()
 }
 
+// GetFollowers returns list of users following the given user
 func GetFollowers(db *sql.DB, userID int) ([]User, error) {
-	rows, err := db.Query(`
-		SELECT u.id, u.nickname, u.email, u.is_public
+	query := `
+		SELECT 
+			u.id, u.email, u.password_hash, u.first_name, u.last_name, 
+			u.date_of_birth, u.nickname, u.about_me, u.avatar, u.is_public, u.created_at
 		FROM follows f
 		JOIN users u ON f.follower_id = u.id
 		WHERE f.followee_id = ? AND f.status = 'accepted'
-	`, userID)
+		ORDER BY f.created_at DESC
+	`
+
+	rows, err := db.Query(query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +139,32 @@ func GetFollowers(db *sql.DB, userID int) ([]User, error) {
 	var users []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.IsPublic); err != nil {
+		var nickname sql.NullString
+		var aboutMe sql.NullString
+		var avatarPath sql.NullString
+		var isPublicInt int
+
+		err := rows.Scan(
+			&u.ID, &u.Email, &u.PasswordHash, &u.FirstName, &u.LastName,
+			&u.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+			&isPublicInt, &u.CreatedAt,
+		)
+		if err != nil {
 			return nil, err
 		}
+
+		// Map nullable fields
+		if nickname.Valid {
+			u.Nickname = &nickname.String
+		}
+		if aboutMe.Valid {
+			u.AboutMe = &aboutMe.String
+		}
+		if avatarPath.Valid {
+			u.AvatarPath = &avatarPath.String
+		}
+		u.IsPublic = isPublicInt == 1
+
 		users = append(users, u)
 	}
 	return users, rows.Err()
