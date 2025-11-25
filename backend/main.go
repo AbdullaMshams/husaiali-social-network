@@ -72,7 +72,7 @@ func main() {
 
 		// 🔑 CRITICAL for authentication (cookies/sessions)
 		AllowCredentials: true,
-		   ExposedHeaders: []string{"Set-Cookie"},
+		ExposedHeaders:   []string{"Set-Cookie"},
 
 		// Set MaxAge for pre-flight cache
 		MaxAge: 300,
@@ -100,10 +100,19 @@ func main() {
 	router.HandleFunc("/api/posts", controllers.HandleCreatePost)                   // POST only
 	router.HandleFunc("/api/posts/feed", controllers.HandleGetFeed)                 // GET
 	router.HandleFunc("/api/posts/", func(w http.ResponseWriter, r *http.Request) { // nested routes
-		// /api/posts/:id and /api/posts/:id/comments
+		// /api/posts/:id and /api/posts/:id/comments and /api/posts/:postId/comments/:commentId and /api/posts/:id/reactions
 		// Simple switch based on path suffix
 		if r.URL.Path == "/api/posts" { // let the previous handler take it
 			controllers.HandleCreatePost(w, r)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/reactions") && r.Method == http.MethodPost {
+			controllers.HandleReactToPost(w, r)
+			return
+		}
+		if strings.Contains(r.URL.Path, "/comments/") && r.Method == http.MethodDelete {
+			// DELETE /api/posts/{postId}/comments/{commentId}
+			controllers.HandleDeleteComment(w, r)
 			return
 		}
 		if filepath.Base(r.URL.Path) == "comments" {
@@ -112,6 +121,10 @@ func main() {
 				return
 			}
 			controllers.HandleListComments(w, r)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			controllers.HandleDeletePost(w, r)
 			return
 		}
 		controllers.HandleGetPost(w, r)
@@ -140,7 +153,6 @@ func main() {
 		originalDirector(req)
 		req.Host = frontendURL.Host
 	}
-
 
 	// Group routes
 	router.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {

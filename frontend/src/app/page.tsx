@@ -47,6 +47,13 @@ export default function HomePage() {
             🏠 Go to Groups
           </Link>
 
+          <Link
+            href="/posts"
+            className="bg-white text-purple-600 px-8 py-4 rounded-lg font-bold text-lg hover:bg-purple-50 transition shadow-lg"
+          >
+            📝 Go to Posts
+          </Link>
+
           <a
             href="http://localhost:8082"
             target="_blank"
