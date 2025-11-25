@@ -79,3 +79,30 @@ export async function registerUser(userData: RegistrationData): Promise<ApiRespo
 
   return data;
 }
+
+export interface SessionUser {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  nickname?: string;
+  avatar?: string;
+  about_me?: string;
+  date_of_birth?: string;
+}
+
+export async function getSessionUser(): Promise<SessionUser> {
+  const url = 'http://localhost:8082/api/session';
+
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error('Not authenticated');
+  }
+
+  const data = await response.json();
+  return data.user;
+}

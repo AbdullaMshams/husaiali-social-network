@@ -8,7 +8,7 @@ import (
 type Follow struct {
 	ID         int       `json:"id"`
 	FollowerID int       `json:"follower_id"`
-	FolloweeID int       `json:"followee_id"`
+	FollowedID int       `json:"followed_id"`
 	Status     string    `json:"status"` // "pending", "accepted", "blocked"
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
@@ -27,7 +27,7 @@ func FollowUser(db *sql.DB, followerID, followeeID int) error {
 	}
 
 	_, err = db.Exec(`
-        INSERT OR IGNORE INTO follows (follower_id, followee_id, status)
+        INSERT OR IGNORE INTO follows (follower_id, followed_id, status)
         VALUES (?, ?, ?)`, followerID, followeeID, status)
 	return err
 }
@@ -41,7 +41,7 @@ func RespondToFollowRequest(db *sql.DB, followerID, followeeID int, accept bool)
 	_, err := db.Exec(`
 		UPDATE follows
 		SET status = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE follower_id = ? AND followee_id = ?`, status, followerID, followeeID)
+		WHERE follower_id = ? AND followed_id = ?`, status, followerID, followeeID)
 	return err
 }
 
@@ -67,7 +67,7 @@ func RespondToFollowRequest(db *sql.DB, followerID, followeeID int, accept bool)
 // }
 
 func UnfollowUser(db *sql.DB, followerID, followeeID int) (int64 , error) {
-	res, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followee_id = ?`, followerID, followeeID)
+	res, err := db.Exec(`DELETE FROM follows WHERE follower_id = ? AND followed_id = ?`, followerID, followeeID)
     if err != nil {
         return 0 , err
     }
@@ -81,7 +81,7 @@ func GetFollowing(db *sql.DB, userID int) ([]User, error) {
 	rows, err := db.Query(`
 		SELECT u.id, u.nickname, u.email, u.is_public
 		FROM follows f
-		JOIN users u ON f.followee_id = u.id
+		JOIN users u ON f.followed_id = u.id
 		WHERE f.follower_id = ? AND f.status = 'accepted'
 	`, userID)
 	if err != nil {
@@ -105,7 +105,7 @@ func GetFollowers(db *sql.DB, userID int) ([]User, error) {
 		SELECT u.id, u.nickname, u.email, u.is_public
 		FROM follows f
 		JOIN users u ON f.follower_id = u.id
-		WHERE f.followee_id = ? AND f.status = 'accepted'
+		WHERE f.followed_id = ? AND f.status = 'accepted'
 	`, userID)
 	if err != nil {
 		return nil, err

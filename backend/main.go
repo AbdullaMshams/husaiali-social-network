@@ -201,7 +201,7 @@ router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
 
 	router.HandleFunc("/api/chats", controllers.HandleGetUserChats(db.DB))
 
-	// Catch-all for group nested routes - handle /api/groups/:id/messages and /api/groups/:id/members
+	// Catch-all for group nested routes - handle /api/groups/:id/messages, /api/groups/:id/members, and /api/groups/:id/events
 	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {
 		// Handle /messages paths
 		if strings.Contains(r.URL.Path, "/messages") {
@@ -221,7 +221,19 @@ router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// If not messages or members, return 404
+		// Handle /events paths
+		if strings.Contains(r.URL.Path, "/events") {
+			if r.Method == http.MethodGet || r.Method == http.MethodOptions {
+				controllers.HandleGetGroupEvents(db.DB)(w, r)
+			} else if r.Method == http.MethodPost {
+				controllers.HandleCreateEvent(db.DB)(w, r)
+			} else {
+				http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			}
+			return
+		}
+
+		// If not messages, members, or events, return 404
 		http.NotFound(w, r)
 	})
 
@@ -235,6 +247,30 @@ router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
 	// WebSocket route
 	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		HandleWS(w, r, db.DB)
+	})
+
+	// Event routes - handle /api/events/:id/respond and /api/events/:id/responders
+	router.HandleFunc("/api/events/", func(w http.ResponseWriter, r *http.Request) {
+		// Handle /respond paths
+		if strings.Contains(r.URL.Path, "/respond") {
+			controllers.HandleRespondToEvent(db.DB)(w, r)
+			return
+		}
+
+		// Handle /responders paths
+		if strings.Contains(r.URL.Path, "/responders") {
+			controllers.HandleGetEventResponders(db.DB)(w, r)
+			return
+		}
+
+		// Handle DELETE for /api/events/:id
+		if r.Method == http.MethodDelete {
+			controllers.HandleDeleteEvent(db.DB)(w, r)
+			return
+		}
+
+		// If not respond, responders, or delete, return 404
+		http.NotFound(w, r)
 	})
 
 	// Proxy Next.js asset paths and the /posts page

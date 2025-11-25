@@ -8,6 +8,9 @@ export interface ChatGroup {
   last_message: string;
   last_message_time: string;
   last_sender_id: number;
+  member_count: number;
+  created_at: string;
+  owner_id: number;
 }
 
 export interface ChatsResponse {

@@ -2,8 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { getUserChats, getGroupMembers, type ChatGroup, type Message, type GroupMember } from '@/services/chatService';
+import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
+import { getMutualFollowers, inviteToGroup, type User } from '@/services/groupService';
+import { getSessionUser, type SessionUser } from '@/lib/api/auth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 
 export default function ChatsPage() {
   const [chats, setChats] = useState<ChatGroup[]>([]);
@@ -18,9 +23,28 @@ export default function ChatsPage() {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const currentRoomRef = useRef<string | null>(null);
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
+
+  // Events state
+  const [isEventsSheetOpen, setIsEventsSheetOpen] = useState(false);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
+  const [newEventTitle, setNewEventTitle] = useState('');
+  const [newEventDescription, setNewEventDescription] = useState('');
+  const [newEventTime, setNewEventTime] = useState('');
+  const [creatingEvent, setCreatingEvent] = useState(false);
+
+  // Invite state
+  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [invitableUsers, setInvitableUsers] = useState<User[]>([]);
+  const [loadingInvitable, setLoadingInvitable] = useState(false);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [inviting, setInviting] = useState<number | null>(null);
+
+  // Tabs state
+  const [activeTab, setActiveTab] = useState<'all' | 'groups' | 'private'>('all');
 
   // WebSocket connection
   useEffect(() => {
@@ -105,6 +129,27 @@ export default function ChatsPage() {
   useEffect(() => {
     loadChats();
   }, []);
+
+  // Get current user on mount
+  useEffect(() => {
+    const fetchCurrentUser = async () => {
+      try {
+        const user = await getSessionUser();
+        setCurrentUser(user);
+      } catch (err) {
+        console.error('Failed to get current user:', err);
+      }
+    };
+    fetchCurrentUser();
+  }, []);
+
+  // Load group members and events when chat is selected
+  useEffect(() => {
+    if (selectedChatId) {
+      loadGroupMembers(selectedChatId);
+      loadGroupEvents(selectedChatId);
+    }
+  }, [selectedChatId]);
 
   const loadChats = async () => {
     try {
@@ -205,25 +250,177 @@ export default function ChatsPage() {
     }
   };
 
+  const loadGroupEvents = async (groupId: number) => {
+    try {
+      setLoadingEvents(true);
+      const eventsData = await getGroupEvents(groupId);
+      setEvents(eventsData);
+    } catch (err) {
+      console.error('Failed to load events:', err);
+    } finally {
+      setLoadingEvents(false);
+    }
+  };
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedChatId || !newEventTitle.trim() || !newEventTime) return;
+
+    try {
+      setCreatingEvent(true);
+      await createEvent(selectedChatId, newEventTitle, newEventDescription, newEventTime);
+
+      // Reset form
+      setNewEventTitle('');
+      setNewEventDescription('');
+      setNewEventTime('');
+      setIsCreateEventOpen(false);
+
+      // Reload events
+      await loadGroupEvents(selectedChatId);
+    } catch (err) {
+      console.error('Failed to create event:', err);
+      alert('Failed to create event');
+    } finally {
+      setCreatingEvent(false);
+    }
+  };
+
+  const handleRSVP = async (eventId: number, response: 'going' | 'not_going' | 'maybe') => {
+    try {
+      await respondToEvent(eventId, response);
+      // Reload events to update counts
+      if (selectedChatId) {
+        await loadGroupEvents(selectedChatId);
+      }
+    } catch (err) {
+      console.error('Failed to RSVP:', err);
+      alert('Failed to update your response');
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: number) => {
+    if (!confirm('Are you sure you want to delete this event?')) return;
+
+    try {
+      await deleteEvent(eventId);
+      // Reload events
+      if (selectedChatId) {
+        await loadGroupEvents(selectedChatId);
+      }
+    } catch (err) {
+      console.error('Failed to delete event:', err);
+      alert('Failed to delete event');
+    }
+  };
+
+  // Load invitable users (mutual followers)
+  const loadInvitableUsers = async () => {
+    if (!currentUser) return;
+
+    try {
+      setLoadingInvitable(true);
+      const mutualFollowers = await getMutualFollowers(currentUser.id);
+      setInvitableUsers(mutualFollowers);
+    } catch (err) {
+      console.error('Failed to load invitable users:', err);
+      alert('Failed to load users');
+    } finally {
+      setLoadingInvitable(false);
+    }
+  };
+
+  // Handle inviting a user to the group
+  const handleInviteUser = async (userId: number) => {
+    if (!selectedChatId) return;
+
+    try {
+      setInviting(userId);
+      await inviteToGroup(selectedChatId, userId);
+      alert('Invitation sent successfully!');
+      // Remove the invited user from the list
+      setInvitableUsers(prev => prev.filter(user => user.id !== userId));
+    } catch (err) {
+      console.error('Failed to invite user:', err);
+      alert('Failed to send invitation');
+    } finally {
+      setInviting(null);
+    }
+  };
+
   // Get the selected chat object
   const selectedChat = chats.find(chat => chat.id === selectedChatId);
 
+  // Filter chats based on active tab
+  const filteredChats = chats.filter(chat => {
+    if (activeTab === 'all') return true;
+    if (activeTab === 'groups') return true; // Show all chats in groups tab (currently only have group chats)
+    if (activeTab === 'private') return chat.member_count === 2; // Private chats have exactly 2 members
+    return true;
+  });
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Two-Panel Layout using CSS Grid */}
-      <div className="h-screen grid grid-cols-[350px_1fr]">
-        
-        {/* LEFT PANEL - Chat List */}
-        <div className="border-r-4 border-border overflow-y-auto bg-background">
-          <div className="p-4 border-b-4 border-border">
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-heading text-foreground">Chats</h1>
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                <span className="text-xs font-base text-foreground/60">
-                  {isConnected ? 'Connected' : 'Disconnected'}
-                </span>
-              </div>
+      {/* Three-Panel Resizable Layout */}
+      <PanelGroup direction="horizontal" className="h-screen">
+
+        {/* LEFT PANEL - Chat List + Messages (Side by Side) */}
+        <Panel defaultSize={60}>
+          <PanelGroup direction="horizontal">
+            {/* Groups List */}
+            <Panel defaultSize={35}>
+              <div className="h-full border-r-2 border-border bg-background flex flex-col overflow-hidden">
+                <div className="p-4">
+                  <div className="flex items-center justify-between">
+                    <h1 className="text-2xl font-heading text-foreground">Chats</h1>
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                      <span className="text-xs font-base text-foreground/60">
+                        {isConnected ? 'Connected' : 'Disconnected'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tabs */}
+                <div className="px-4 pb-4">
+            <div className="flex gap-1 p-1 bg-main border-2 border-border rounded-base">
+              <button
+                onClick={() => setActiveTab('all')}
+                className={`
+                  flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
+                  ${activeTab === 'all'
+                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                  }
+                `}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setActiveTab('groups')}
+                className={`
+                  flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
+                  ${activeTab === 'groups'
+                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                  }
+                `}
+              >
+                Groups
+              </button>
+              <button
+                onClick={() => setActiveTab('private')}
+                className={`
+                  flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
+                  ${activeTab === 'private'
+                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                  }
+                `}
+              >
+                Private
+              </button>
             </div>
           </div>
 
@@ -242,206 +439,548 @@ export default function ChatsPage() {
             </div>
           )}
 
-          {/* Chat List - Table Style */}
-          {!loading && !error && (
-            <div>
-              {chats.length === 0 ? (
-                <p className="text-foreground/60 text-center p-4 font-base">No chats yet</p>
-              ) : (
-                chats.map(chat => (
-                  <div
-                    key={chat.id}
-                    onClick={() => setSelectedChatId(chat.id)}
-                    className={`
-                      flex items-center gap-3 p-4
-                      cursor-pointer transition-colors
-                      border-t-4 border-border
-                      ${selectedChatId === chat.id
-                        ? 'bg-main text-main-foreground'
-                        : 'bg-background hover:bg-secondary-background'
-                      }
-                    `}
-                  >
-                    {/* Group Avatar */}
-                    <div className="w-12 h-12 rounded-base border-4 border-border overflow-hidden flex-shrink-0">
-                      {chat.cover_image ? (
-                        <img
-                          src={`http://localhost:8082${chat.cover_image}`}
-                          alt={chat.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
-                          <span className="text-white font-heading text-lg">
-                            {chat.title.charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Chat Info */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className={`font-heading text-sm truncate ${
-                        selectedChatId === chat.id ? 'text-main-foreground' : 'text-foreground'
-                      }`}>
-                        {chat.title}
-                      </h3>
-                      <p className={`text-xs font-base truncate ${
-                        selectedChatId === chat.id ? 'text-main-foreground/80' : 'text-foreground/60'
-                      }`}>
-                        {chat.last_message || 'No messages yet'}
+                {/* Chat List - Table Style */}
+                {!loading && !error && (
+                  <div className="flex-1 overflow-y-auto">
+                    {filteredChats.length === 0 ? (
+                      <p className="text-foreground/60 text-center p-4 font-base">
+                        {activeTab === 'groups' ? 'No groups yet' : activeTab === 'private' ? 'No private chats yet' : 'No chats yet'}
                       </p>
-                    </div>
+                    ) : (
+                      filteredChats.map(chat => (
+                        <div key={chat.id} className="px-4 py-2">
+                          <button
+                            onClick={() => setSelectedChatId(chat.id)}
+                            className={`
+                              w-full flex items-center gap-3 p-4
+                              border-2 border-border rounded-base
+                              cursor-pointer transition-all
+                              ${selectedChatId === chat.id
+                                ? 'bg-main text-main-foreground translate-x-1 translate-y-1 shadow-none'
+                                : 'bg-background hover:translate-x-1 hover:translate-y-1 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              }
+                            `}
+                          >
+                            {/* Group Avatar */}
+                            <div className="w-12 h-12 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
+                              {chat.cover_image ? (
+                                <img
+                                  src={`http://localhost:8082${chat.cover_image}`}
+                                  alt={chat.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
+                                  <span className="text-white font-heading text-lg">
+                                    {chat.title.charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
 
-                    {/* Time */}
-                    {chat.last_message_time && (
-                      <div className={`text-xs font-base ${
-                        selectedChatId === chat.id ? 'text-main-foreground/70' : 'text-foreground/40'
-                      }`}>
-                        {formatTime(chat.last_message_time)}
-                      </div>
+                            {/* Chat Info */}
+                            <div className="flex-1 min-w-0 text-left">
+                              <h3 className={`font-heading text-sm truncate ${
+                                selectedChatId === chat.id ? 'text-main-foreground' : 'text-foreground'
+                              }`}>
+                                {chat.title}
+                              </h3>
+                              <p className={`text-xs font-base truncate ${
+                                selectedChatId === chat.id ? 'text-main-foreground/80' : 'text-foreground/60'
+                              }`}>
+                                {chat.last_message || 'No messages yet'}
+                              </p>
+                            </div>
+
+                            {/* Time */}
+                            {chat.last_message_time && (
+                              <div className={`text-xs font-base ${
+                                selectedChatId === chat.id ? 'text-main-foreground/70' : 'text-foreground/40'
+                              }`}>
+                                {formatTime(chat.last_message_time)}
+                              </div>
+                            )}
+                          </button>
+                        </div>
+                      ))
                     )}
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* RIGHT PANEL - Chat View */}
-        <div className="flex flex-col bg-background">
-          {selectedChat ? (
-            <>
-              {/* Chat Header */}
-              <div className="p-4 border-b-4 border-border">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-heading text-foreground">{selectedChat.title}</h2>
-                  <button
-                    onClick={() => {
-                      setIsSheetOpen(true);
-                      if (selectedChatId) loadGroupMembers(selectedChatId);
-                    }}
-                    className="px-4 py-2 bg-background border-4 border-border rounded-base font-heading hover:translate-x-1 transition-transform"
-                  >
-                    Members
-                  </button>
-                </div>
-              </div>
-
-              {/* Messages Area */}
-              <div className="flex-1 p-4 overflow-y-auto">
-                {loadingMessages ? (
-                  <div className="flex items-center justify-center h-full">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
-                  </div>
-                ) : messages.length === 0 ? (
-                  <div className="flex items-center justify-center h-full">
-                    <p className="text-foreground/60 font-base text-center">
-                      No messages yet. Be the first to send a message!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {messages.map((message) => (
-                      <div
-                        key={message.message_id}
-                        className="flex flex-col gap-1"
-                      >
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-heading text-sm text-foreground">
-                            User {message.from}
-                          </span>
-                          <span className="text-xs text-foreground/40 font-base">
-                            {formatMessageTime(message.timestamp)}
-                          </span>
-                        </div>
-                        <div className="bg-secondary-background border-2 border-border rounded-base p-3 max-w-[70%]">
-                          <p className="text-foreground font-base text-sm whitespace-pre-wrap break-words">
-                            {message.content}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                    <div ref={messagesEndRef} />
                   </div>
                 )}
               </div>
+            </Panel>
 
-              {/* Message Input */}
-              <div className="p-4 border-t-4 border-border">
-                <form onSubmit={handleSendMessage} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder={isConnected ? "Type a message..." : "Connecting..."}
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    className="flex-1 px-4 py-3 bg-background border-4 border-border rounded-base text-foreground font-base focus:ring-2 focus:ring-ring outline-none"
-                    disabled={sending || !isConnected}
-                  />
-                  <button
-                    type="submit"
-                    disabled={sending || !newMessage.trim() || !isConnected}
-                    className="px-6 py-3 bg-main text-main-foreground border-4 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {!isConnected ? 'Offline' : sending ? 'Sending...' : 'Send'}
-                  </button>
-                </form>
+            <PanelResizeHandle className="w-2 bg-border hover:bg-border/80 transition-colors" />
+
+            {/* Chat Messages Section */}
+            <Panel defaultSize={65}>
+              <div className="h-full flex flex-col bg-background">
+                {selectedChat && (
+                  <>
+                    {/* Messages Header */}
+                    <div className="p-4 border-b-2 border-border bg-secondary-background flex-shrink-0">
+                      <h2 className="font-heading text-lg text-foreground">{selectedChat.title}</h2>
+                      <p className="text-xs font-base text-foreground/60">{selectedChat.member_count} members</p>
+                    </div>
+
+                    {/* Messages Area */}
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {loadingMessages ? (
+                  <div className="flex justify-center items-center h-full">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-border"></div>
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="flex items-center justify-center h-full">
+                    <p className="text-foreground/60 font-base text-sm">No messages yet. Start the conversation!</p>
+                  </div>
+                ) : (
+                  messages.map((msg, index) => (
+                    <div
+                      key={msg.message_id || index}
+                      className={`flex ${msg.from === currentUser?.id ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`max-w-[70%] p-3 rounded-base border-2 border-border ${
+                          msg.from === currentUser?.id
+                            ? 'bg-main text-main-foreground'
+                            : 'bg-secondary-background text-foreground'
+                        }`}
+                      >
+                        <p className="font-base text-sm break-words">{msg.content}</p>
+                        <p className={`text-xs mt-1 ${
+                          msg.from === currentUser?.id ? 'text-main-foreground/70' : 'text-foreground/60'
+                        }`}>
+                          {formatMessageTime(msg.timestamp)}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+                      <div ref={messagesEndRef} />
+                    </div>
+
+                    {/* Message Input - Fixed at bottom */}
+                    <form onSubmit={handleSendMessage} className="p-4 border-t-2 border-border bg-secondary-background flex-shrink-0">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newMessage}
+                          onChange={(e) => setNewMessage(e.target.value)}
+                          placeholder="Type a message..."
+                          className="flex-1 px-4 py-3 bg-background text-foreground border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring"
+                          disabled={!isConnected || sending}
+                        />
+                        <button
+                          type="submit"
+                          disabled={!isConnected || sending || !newMessage.trim()}
+                          className="px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                        >
+                          {sending ? 'Sending...' : 'Send'}
+                        </button>
+                      </div>
+                    </form>
+                  </>
+                )}
+
+                {!selectedChat && (
+                  <div className="flex-1 flex items-center justify-center">
+                    <div className="text-center">
+                      <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
+                      <p className="text-foreground/60 font-base text-sm">Select a group to start chatting</p>
+                    </div>
+                  </div>
+                )}
               </div>
-            </>
+            </Panel>
+          </PanelGroup>
+        </Panel>
+
+        <PanelResizeHandle className="w-2 bg-border hover:bg-border/80 transition-colors" />
+
+        {/* RIGHT PANELS Container */}
+        <Panel defaultSize={40}>
+          <PanelGroup direction="vertical">
+            {/* TOP RIGHT PANEL - Group Info */}
+            <Panel defaultSize={50}>
+              <div className="h-full border-b-2 border-border overflow-y-auto bg-background p-6">
+          {selectedChat ? (
+            <div className="space-y-6">
+              {/* Group Header */}
+              <div>
+                <h2 className="text-3xl font-heading text-foreground mb-2">{selectedChat.title}</h2>
+                <p className="text-sm font-base text-foreground/60">
+                  Created {new Date(selectedChat.created_at).toLocaleDateString()}
+                </p>
+              </div>
+
+              {/* Stats Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-main border-2 border-border rounded-base">
+                  <div className="text-2xl font-heading text-main-foreground">{messages.length}</div>
+                  <div className="text-sm font-base text-main-foreground/80">Messages</div>
+                </div>
+                <div className="p-4 bg-accent border-2 border-border rounded-base">
+                  <div className="text-2xl font-heading text-accent-foreground">{events.length}</div>
+                  <div className="text-sm font-base text-accent-foreground/80">Events</div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-3">
+                <button
+                  onClick={() => {
+                    setIsEventsSheetOpen(true);
+                    if (selectedChatId) loadGroupEvents(selectedChatId);
+                  }}
+                  className="w-full px-4 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                >
+                  + Create Event
+                </button>
+                <button
+                  onClick={() => {
+                    setIsInviteDialogOpen(true);
+                    loadInvitableUsers();
+                  }}
+                  className="w-full px-4 py-3 bg-accent text-accent-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                >
+                  Invite Members
+                </button>
+              </div>
+            </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center">
+            <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">Select a chat</p>
-                <p className="text-foreground/60 font-base text-sm">Choose a group from the left to start messaging</p>
+                <p className="text-foreground/40 font-heading text-xl mb-2">No Group Selected</p>
+                <p className="text-foreground/60 font-base text-sm">Choose a group to see details</p>
               </div>
             </div>
           )}
-        </div>
-      </div>
+              </div>
+            </Panel>
 
-      {/* Members Sheet */}
-      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-        <SheetContent side="right" className="w-[400px]">
+            <PanelResizeHandle className="h-2 bg-border hover:bg-border/80 transition-colors" />
+
+            {/* BOTTOM RIGHT PANEL - Members */}
+            <Panel defaultSize={50}>
+              <div className="h-full overflow-y-auto bg-background p-6">
+          {selectedChat ? (
+            <div className="space-y-4">
+              {/* Members Header with Count */}
+              <div className="mb-4">
+                <div className="flex items-center gap-3">
+                  <h3 className="text-2xl font-heading text-foreground">Members</h3>
+                  <span className="px-3 py-1 bg-main text-main-foreground border-2 border-border rounded-base font-heading text-sm">
+                    {selectedChat.member_count}
+                  </span>
+                </div>
+              </div>
+
+              {/* Admin Section */}
+              <div>
+                <p className="text-xs font-base text-foreground/60 uppercase mb-2">Admin</p>
+                {loadingMembers ? (
+                  <div className="flex justify-center p-4">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
+                  </div>
+                ) : (
+                  <>
+                    {groupMembers.find(m => m.id === selectedChat.owner_id) ? (
+                      <div className="p-3 bg-accent/20 border-2 border-border rounded-base">
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage src={`/api/avatar/${selectedChat.owner_id}`} />
+                            <AvatarFallback className="bg-accent text-accent-foreground font-heading">
+                              {groupMembers.find(m => m.id === selectedChat.owner_id)?.firstName.charAt(0)}
+                              {groupMembers.find(m => m.id === selectedChat.owner_id)?.lastName.charAt(0)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-heading text-foreground">
+                              {groupMembers.find(m => m.id === selectedChat.owner_id)?.firstName}{' '}
+                              {groupMembers.find(m => m.id === selectedChat.owner_id)?.lastName}
+                            </p>
+                            <p className="text-sm font-base text-foreground/60">Group Creator</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-accent/20 border-2 border-border rounded-base">
+                        <p className="text-sm font-base text-foreground/60">Loading admin...</p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Members List (excluding admin) */}
+              <div>
+                <p className="text-xs font-base text-foreground/60 uppercase mb-2">Members</p>
+                {loadingMembers ? (
+                  <div className="flex justify-center p-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {groupMembers.filter(m => m.id !== selectedChat.owner_id).length === 0 ? (
+                      <p className="text-foreground/60 text-center p-4 font-base text-sm">No other members yet</p>
+                    ) : (
+                      groupMembers.filter(m => m.id !== selectedChat.owner_id).map((member) => (
+                        <div key={member.id} className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
+                              <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                                {member.firstName.charAt(0)}{member.lastName.charAt(0)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1">
+                              <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
+                              <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center">
+                <p className="text-foreground/40 font-heading text-xl mb-2">No Group Selected</p>
+                <p className="text-foreground/60 font-base text-sm">Choose a group to see members</p>
+              </div>
+            </div>
+          )}
+              </div>
+            </Panel>
+          </PanelGroup>
+        </Panel>
+      </PanelGroup>
+
+      {/* Events Sheet */}
+      <Sheet open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
+        <SheetContent side="right" className="w-[500px] overflow-y-auto">
           <SheetHeader>
-            <SheetTitle className="font-heading text-2xl">Group Members</SheetTitle>
+            <SheetTitle className="font-heading text-2xl">Group Events</SheetTitle>
           </SheetHeader>
 
-          {loadingMembers && (
+          {/* Create Event Button */}
+          <div className="mt-6">
+            {!isCreateEventOpen ? (
+              <button
+                onClick={() => setIsCreateEventOpen(true)}
+                className="w-full px-4 py-3 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity"
+              >
+                + Create Event
+              </button>
+            ) : (
+              <form onSubmit={handleCreateEvent} className="space-y-4 p-4 rounded-lg bg-secondary-background">
+                <h3 className="font-heading text-lg text-foreground">New Event</h3>
+
+                <div>
+                  <label className="block text-sm font-base text-foreground mb-2">Title *</label>
+                  <input
+                    type="text"
+                    value={newEventTitle}
+                    onChange={(e) => setNewEventTitle(e.target.value)}
+                    placeholder="Event title"
+                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-base text-foreground mb-2">Description</label>
+                  <textarea
+                    value={newEventDescription}
+                    onChange={(e) => setNewEventDescription(e.target.value)}
+                    placeholder="Event description (optional)"
+                    rows={3}
+                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-base text-foreground mb-2">Date & Time *</label>
+                  <input
+                    type="datetime-local"
+                    value={newEventTime}
+                    onChange={(e) => setNewEventTime(e.target.value)}
+                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none"
+                    required
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={creatingEvent}
+                    className="flex-1 px-4 py-2 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity disabled:opacity-50"
+                  >
+                    {creatingEvent ? 'Creating...' : 'Create'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCreateEventOpen(false);
+                      setNewEventTitle('');
+                      setNewEventDescription('');
+                      setNewEventTime('');
+                    }}
+                    className="px-4 py-2 bg-background rounded-lg font-heading hover:bg-secondary-background transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Loading State */}
+          {loadingEvents && (
             <div className="flex justify-center p-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
             </div>
           )}
 
-          {!loadingMembers && (
-            <div className="mt-6 space-y-3">
-              {groupMembers.map((member) => (
-                <div key={member.id} className="flex items-center justify-between p-3 border-4 border-border rounded-base bg-background">
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
-                      <AvatarFallback className="bg-gradient-to-br from-cyan-400 to-blue-500 text-white font-heading">
-                        {member.firstName.charAt(0)}{member.lastName.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
+          {/* Events List */}
+          {!loadingEvents && (
+            <div className="mt-6 space-y-4">
+              {events.length === 0 ? (
+                <p className="text-foreground/60 text-center p-4 font-base">No events yet. Create the first one!</p>
+              ) : (
+                events.map((event) => (
+                  <div key={event.id} className="p-4 rounded-lg bg-secondary-background space-y-3">
+                    {/* Event Header */}
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h3 className="font-heading text-lg text-foreground">{event.title}</h3>
+                        <p className="text-sm font-base text-foreground/60 mt-1">
+                          {formatEventTime(event.event_time)}
+                        </p>
+                      </div>
+                    </div>
 
-                    <div>
-                      <p className="font-heading text-foreground">{member.firstName} {member.lastName}</p>
-                      <p className="text-sm text-foreground/60 font-base">{member.email}</p>
+                    {/* Event Description */}
+                    {event.description && (
+                      <p className="text-sm font-base text-foreground/80">{event.description}</p>
+                    )}
+
+                    {/* Response Counts */}
+                    <div className="flex gap-3 text-sm font-base">
+                      <span className="text-green-600">
+                        ✓ Going: {event.going_count}
+                      </span>
+                      <span className="text-red-600">
+                        ✗ Not Going: {event.not_going_count}
+                      </span>
+                      <span className="text-yellow-600">
+                        ? Maybe: {event.maybe_count}
+                      </span>
+                    </div>
+
+                    {/* RSVP Buttons */}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleRSVP(event.id, 'going')}
+                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                          event.user_response === 'going'
+                            ? 'bg-green-500 text-white'
+                            : 'bg-background text-foreground hover:bg-green-100'
+                        }`}
+                      >
+                        {event.user_response === 'going' ? '✓ Going' : 'Going'}
+                      </button>
+                      <button
+                        onClick={() => handleRSVP(event.id, 'maybe')}
+                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                          event.user_response === 'maybe'
+                            ? 'bg-yellow-500 text-white'
+                            : 'bg-background text-foreground hover:bg-yellow-100'
+                        }`}
+                      >
+                        {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
+                      </button>
+                      <button
+                        onClick={() => handleRSVP(event.id, 'not_going')}
+                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                          event.user_response === 'not_going'
+                            ? 'bg-red-500 text-white'
+                            : 'bg-background text-foreground hover:bg-red-100'
+                        }`}
+                      >
+                        {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}
+                      </button>
                     </div>
                   </div>
-
-                  <button
-                    onClick={() => window.location.href = `/profile/${member.id}`}
-                    className="px-3 py-1 bg-main text-main-foreground border-2 border-border rounded-base font-base text-sm hover:translate-x-1 transition-transform"
-                  >
-                    Profile
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Invite Dialog */}
+      <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
+        <DialogContent className="sm:max-w-[500px] bg-background rounded-lg p-0">
+          <DialogHeader className="p-6 pb-4">
+            <DialogTitle className="font-heading text-2xl text-foreground">Invite to Group</DialogTitle>
+            <p className="text-sm font-base text-foreground/60 mt-2">
+              Invite mutual followers to this group. You can only invite users you follow and who follow you back.
+            </p>
+          </DialogHeader>
+
+          <div className="px-6 pb-6">
+            {/* Loading State */}
+            {loadingInvitable && (
+              <div className="flex justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
+              </div>
+            )}
+
+            {/* Users List */}
+            {!loadingInvitable && (
+              <div className="space-y-3">
+                {invitableUsers.length === 0 ? (
+                  <p className="text-foreground/60 text-center p-8 font-base">
+                    No mutual followers available to invite.
+                  </p>
+                ) : (
+                  invitableUsers.map((user) => (
+                    <div
+                      key={user.id}
+                      className="flex items-center justify-between p-4 bg-secondary-background rounded-lg"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-12 w-12">
+                          <AvatarImage src={user.avatar} />
+                          <AvatarFallback className="bg-main text-main-foreground font-heading">
+                            {user.first_name[0]}{user.last_name[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-heading text-foreground">
+                            {user.first_name} {user.last_name}
+                          </p>
+                          <p className="text-sm font-base text-foreground/60">{user.email}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleInviteUser(user.id)}
+                        disabled={inviting === user.id}
+                        className="px-4 py-2 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {inviting === user.id ? 'Inviting...' : 'Invite'}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -492,5 +1031,35 @@ function formatMessageTime(timestamp: string): string {
   } else {
     // Older - show date
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+}
+
+// Helper function to format event time
+function formatEventTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  const now = new Date();
+
+  // Get dates without time for comparison
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const eventDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  // Format time
+  const timeStr = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+  // Determine date label
+  if (eventDate.getTime() === today.getTime()) {
+    return `Today at ${timeStr}`;
+  } else if (eventDate.getTime() === tomorrow.getTime()) {
+    return `Tomorrow at ${timeStr}`;
+  } else if (date.getTime() > now.getTime() && date.getTime() < now.getTime() + 7 * 24 * 60 * 60 * 1000) {
+    // Within next 7 days - show day name
+    const dayName = date.toLocaleDateString('en-US', { weekday: 'long' });
+    return `${dayName} at ${timeStr}`;
+  } else {
+    // Show full date
+    const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return `${dateStr} at ${timeStr}`;
   }
 }

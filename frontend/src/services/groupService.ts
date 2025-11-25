@@ -41,6 +41,17 @@ export interface Invitation {
   group_title: string;
 }
 
+export interface User {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth?: string;
+  avatar?: string;
+  nickname?: string;
+  about_me?: string;
+}
+
 // ✅ Helper for requests with session cookies
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const response = await fetch(url, {
@@ -146,4 +157,28 @@ export async function declineInvitation(invitationId: number) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ invitation_id: invitationId }),
   });
+}
+
+// Get users that the current user is following
+export async function getFollowing(userId: number): Promise<User[]> {
+  return await fetchWithAuth(`${API_BASE}/users/${userId}/following`);
+}
+
+// Get users that follow the current user
+export async function getFollowers(userId: number): Promise<User[]> {
+  return await fetchWithAuth(`${API_BASE}/users/${userId}/followers`);
+}
+
+// Get mutual followers (users I follow AND who follow me back)
+export async function getMutualFollowers(userId: number): Promise<User[]> {
+  const [following, followers] = await Promise.all([
+    getFollowing(userId),
+    getFollowers(userId)
+  ]);
+
+  // Find users who appear in both lists (mutual followers)
+  const followerIds = new Set(followers.map(user => user.id));
+  const mutualFollowers = following.filter(user => followerIds.has(user.id));
+
+  return mutualFollowers;
 }
