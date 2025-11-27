@@ -5,7 +5,6 @@ import { getUserChats, getGroupMembers, type ChatGroup, type Message, type Group
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
 import { getMutualFollowers, inviteToGroup, type User } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
@@ -360,9 +359,9 @@ export default function ChatsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="h-screen overflow-hidden bg-background">
       {/* Three-Panel Resizable Layout */}
-      <PanelGroup direction="horizontal" className="h-screen">
+      <PanelGroup direction="horizontal" className="h-full">
 
         {/* LEFT PANEL - Chat List + Messages (Side by Side) */}
         <Panel defaultSize={60}>
@@ -758,24 +757,24 @@ export default function ChatsPage() {
         </Panel>
       </PanelGroup>
 
-      {/* Events Sheet */}
-      <Sheet open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
-        <SheetContent side="right" className="w-[500px] overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle className="font-heading text-2xl">Group Events</SheetTitle>
-          </SheetHeader>
+      {/* Events Dialog */}
+      <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-lg p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Group Events</DialogTitle>
+          </DialogHeader>
 
           {/* Create Event Button */}
           <div className="mt-6">
             {!isCreateEventOpen ? (
               <button
                 onClick={() => setIsCreateEventOpen(true)}
-                className="w-full px-4 py-3 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity"
+                className="w-full px-4 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
               >
                 + Create Event
               </button>
             ) : (
-              <form onSubmit={handleCreateEvent} className="space-y-4 p-4 rounded-lg bg-secondary-background">
+              <form onSubmit={handleCreateEvent} className="space-y-4 p-4 rounded-base bg-secondary-background border-2 border-border">
                 <h3 className="font-heading text-lg text-foreground">New Event</h3>
 
                 <div>
@@ -785,7 +784,7 @@ export default function ChatsPage() {
                     value={newEventTitle}
                     onChange={(e) => setNewEventTitle(e.target.value)}
                     placeholder="Event title"
-                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring"
                     required
                   />
                 </div>
@@ -797,7 +796,7 @@ export default function ChatsPage() {
                     onChange={(e) => setNewEventDescription(e.target.value)}
                     placeholder="Event description (optional)"
                     rows={3}
-                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none resize-none"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none"
                   />
                 </div>
 
@@ -807,7 +806,7 @@ export default function ChatsPage() {
                     type="datetime-local"
                     value={newEventTime}
                     onChange={(e) => setNewEventTime(e.target.value)}
-                    className="w-full px-3 py-2 bg-background rounded-lg text-foreground font-base focus:ring-2 focus:ring-ring outline-none"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring"
                     required
                   />
                 </div>
@@ -816,7 +815,7 @@ export default function ChatsPage() {
                   <button
                     type="submit"
                     disabled={creatingEvent}
-                    className="flex-1 px-4 py-2 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity disabled:opacity-50"
+                    className="flex-1 px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                   >
                     {creatingEvent ? 'Creating...' : 'Create'}
                   </button>
@@ -828,7 +827,7 @@ export default function ChatsPage() {
                       setNewEventDescription('');
                       setNewEventTime('');
                     }}
-                    className="px-4 py-2 bg-background rounded-lg font-heading hover:bg-secondary-background transition-colors"
+                    className="px-4 py-2 bg-background border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                   >
                     Cancel
                   </button>
@@ -851,7 +850,7 @@ export default function ChatsPage() {
                 <p className="text-foreground/60 text-center p-4 font-base">No events yet. Create the first one!</p>
               ) : (
                 events.map((event) => (
-                  <div key={event.id} className="p-4 rounded-lg bg-secondary-background space-y-3">
+                  <div key={event.id} className="p-4 rounded-base bg-secondary-background border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
                     {/* Event Header */}
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -884,30 +883,30 @@ export default function ChatsPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleRSVP(event.id, 'going')}
-                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                        className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'going'
-                            ? 'bg-green-500 text-white'
-                            : 'bg-background text-foreground hover:bg-green-100'
+                            ? 'bg-green-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-green-100'
                         }`}
                       >
                         {event.user_response === 'going' ? '✓ Going' : 'Going'}
                       </button>
                       <button
                         onClick={() => handleRSVP(event.id, 'maybe')}
-                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                        className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'maybe'
-                            ? 'bg-yellow-500 text-white'
-                            : 'bg-background text-foreground hover:bg-yellow-100'
+                            ? 'bg-yellow-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-yellow-100'
                         }`}
                       >
                         {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
                       </button>
                       <button
                         onClick={() => handleRSVP(event.id, 'not_going')}
-                        className={`flex-1 px-3 py-2 rounded-lg font-heading text-sm transition-opacity hover:opacity-90 ${
+                        className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'not_going'
-                            ? 'bg-red-500 text-white'
-                            : 'bg-background text-foreground hover:bg-red-100'
+                            ? 'bg-red-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-red-100'
                         }`}
                       >
                         {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}
@@ -918,8 +917,8 @@ export default function ChatsPage() {
               )}
             </div>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
 
       {/* Invite Dialog */}
       <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>

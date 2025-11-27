@@ -71,4 +71,36 @@
   h1, h2, h3, h4, h5, h6{
     @apply font-heading;
   }
+
+  /* Custom Scrollbar Styling - Neobrutalism Design */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--main) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--main);
+    border: 3px solid var(--border);
+    border-radius: 0;
+    box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 0.2);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--foreground);
+    box-shadow: 3px 3px 0px 0px rgba(0, 0, 0, 0.3);
+    transform: translate(1px, 1px);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
