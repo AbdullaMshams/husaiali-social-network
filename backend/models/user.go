@@ -1,218 +1,372 @@
 package models
 
 import (
-    "database/sql"
-    "log"
-    "time"
+	"database/sql"
+	"log"
+	"time"
 
-    "github.com/gofrs/uuid"
-    "golang.org/x/crypto/bcrypt"
+	"github.com/gofrs/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // User represents a user
 type User struct {
-    ID           int            `json:"id"`
-    Email        string         `json:"email"`
-    PasswordHash string         `json:"-" db:"password_hash"`// CRITICAL: Omit from JSON output
-    FirstName    string         `json:"firstName"`
-    LastName     string         `json:"lastName"`
-    DateOfBirth  string         `json:"dateOfBirth"`
-    Nickname     sql.NullString `json:"nickname"`
-    AboutMe      sql.NullString `json:"aboutMe"`
-    AvatarPath   sql.NullString `json:"avatarPath"`
-    IsPublic     int            `json:"isPublic"` // Changed type to INT and JSON tag to camelCase
-    CreatedAt    time.Time      `json:"createdAt"`
+	ID           int    `json:"id"`
+	Email        string `json:"email"`
+	PasswordHash string `json:"-"`
+	FirstName    string `json:"firstName"`
+	LastName     string `json:"lastName"`
+	DateOfBirth  string `json:"dateOfBirth"`
+	// Using pointers for nullable fields for cleaner JSON output
+	Nickname   *string `json:"nickname"`
+	AboutMe    *string `json:"aboutMe"`
+	AvatarPath *string `json:"avatarPath"`
+	// Using bool for cleaner representation of 0/1
+	IsPublic       bool      `json:"isPublic"`
+	FollowersCount int       `json:"followersCount"`
+	FollowingCount int       `json:"followingCount"`
+	PendingCount   int       `json:"pendingCount"`
+	PostsCount     int       `json:"postsCount"`
+	CreatedAt      time.Time `json:"createdAt"`
 }
 
 // Session struct
 type Session struct {
-    UUID   string
-    UserID int
-    Expiry time.Time
+	UUID   string
+	UserID int
+	Expiry time.Time
 }
 
-// authentication and password shitting 
+
+// AUTHENTICATION
+
 
 func HashPassword(password string) (string, error) {
-    bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-    return string(bytes), err
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	return string(bytes), err
 }
 
 func (u *User) CheckPassword(password string) bool {
-    err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password))
-    return err == nil
+	err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password))
+	return err == nil
 }
 
-// creating and getting the user from db..
 
-func CreateUser(db *sql.DB, user *User) error { // Correct signature
-    hashedPassword, err := HashPassword(user.PasswordHash)
-    if err != nil {
-        return err
-    }
-    user.PasswordHash = hashedPassword
+// USER CRUD
 
-    result, err := db.Exec(`
+
+func CreateUser(db *sql.DB, user *User) error {
+	hashedPassword, err := HashPassword(user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	user.PasswordHash = hashedPassword
+
+	// Convert nullable fields
+	nickname := sql.NullString{String: "", Valid: false}
+	if user.Nickname != nil {
+		nickname = sql.NullString{String: *user.Nickname, Valid: true}
+	}
+
+	aboutMe := sql.NullString{String: "", Valid: false}
+	if user.AboutMe != nil {
+		aboutMe = sql.NullString{String: *user.AboutMe, Valid: true}
+	}
+
+	avatarPath := sql.NullString{String: "", Valid: false}
+	if user.AvatarPath != nil {
+		avatarPath = sql.NullString{String: *user.AvatarPath, Valid: true}
+	}
+
+	// Convert bool to INT (1 or 0)
+	isPublicInt := 0
+	if user.IsPublic {
+		isPublicInt = 1
+	}
+
+	result, err := db.Exec(`
         INSERT INTO users(
             email, password_hash, first_name, last_name, date_of_birth, 
             nickname, about_me, avatar, is_public
         ) VALUES(?,?,?,?,?,?,?,?,?)
     `,
-        user.Email,
-        user.PasswordHash,
-        user.FirstName,
-        user.LastName,
-        user.DateOfBirth,
-        user.Nickname,
-        user.AboutMe,
-        user.AvatarPath,
-        user.IsPublic,
-    )
+		user.Email,
+		user.PasswordHash,
+		user.FirstName,
+		user.LastName,
+		user.DateOfBirth,
+		nickname,
+		aboutMe,
+		avatarPath,
+		isPublicInt,
+	)
 
-    if err != nil {
-        log.Printf("Error creating user: %v", err)
-        return err
-    }
+	if err != nil {
+		log.Printf("Error creating user: %v", err)
+		return err
+	}
 
-    newID, err := result.LastInsertId()
-    if err != nil {
-        log.Printf("Could not retrieve last insert ID: %v", err)
-    } else {
-        user.ID = int(newID)
-    }
+	newID, err := result.LastInsertId()
+	if err != nil {
+		log.Printf("Could not retrieve last insert ID: %v", err)
+	} else {
+		user.ID = int(newID)
+	}
 
-    return nil
+	return nil
 }
 
-// GetUserByEmail gets user by email (for login)
-func GetUserByEmail(db *sql.DB, email string) (*User, error) { // Correct signature
-    var user User
-    query := `
+
+// USER RETRIEVAL 
+
+
+// GetUserByEmail - Used for login authentication
+func GetUserByEmail(db *sql.DB, email string) (*User, error) {
+	var user User
+	var nickname sql.NullString
+	var aboutMe sql.NullString
+	var avatarPath sql.NullString
+	var isPublicInt int
+
+	query := `
         SELECT 
             id, email, password_hash, first_name, last_name, date_of_birth, 
             nickname, about_me, avatar, is_public, created_at
         FROM users 
         WHERE email = ?`
 
-    err := db.QueryRow(query, email).Scan( // Using passed 'db' argument
-        &user.ID,
-        &user.Email,
-        &user.PasswordHash,
-        &user.FirstName,
-        &user.LastName,
-        &user.DateOfBirth,
-        &user.Nickname,
-        &user.AboutMe,
-        &user.AvatarPath,
-        &user.IsPublic,
-        &user.CreatedAt,
-    )
-    if err != nil {
-        return nil, err
-    }
-    return &user, nil
+	err := db.QueryRow(query, email).Scan(
+		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName, &user.LastName,
+		&user.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+		&isPublicInt, &user.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	// Map nullable fields
+	if nickname.Valid {
+		user.Nickname = &nickname.String
+	}
+	if aboutMe.Valid {
+		user.AboutMe = &aboutMe.String
+	}
+	if avatarPath.Valid {
+		user.AvatarPath = &avatarPath.String
+	}
+	user.IsPublic = isPublicInt == 1
+
+	return &user, nil
 }
 
-// GetUserByID gets user from database by ID (Updated to fetch all fields)
-func GetUserByID(db *sql.DB, userID int) (*User, error) { // Corrected signature
-    var user User
-    query := `
+// GetUserByID - Fast query for session validation and internal checks
+func GetUserByID(db *sql.DB, userID int) (*User, error) {
+	var user User
+	var nickname sql.NullString
+	var aboutMe sql.NullString
+	var avatarPath sql.NullString
+	var isPublicInt int
+
+	query := `
         SELECT 
             id, email, password_hash, first_name, last_name, date_of_birth, 
             nickname, about_me, avatar, is_public, created_at
-        FROM users WHERE id = ?`
+        FROM users 
+        WHERE id = ?`
 
-    err := db.QueryRow(query, userID).Scan( // Using passed 'db' argument
-        &user.ID,
-        &user.Email,
-        &user.PasswordHash,
-        &user.FirstName,
-        &user.LastName,
-        &user.DateOfBirth,
-        &user.Nickname,
-        &user.AboutMe,
-        &user.AvatarPath,
-        &user.IsPublic,
-        &user.CreatedAt,
-    )
-    if err != nil {
-        return nil, err
-    }
-    return &user, nil
+	err := db.QueryRow(query, userID).Scan(
+		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName, &user.LastName,
+		&user.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+		&isPublicInt, &user.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	// Map nullable fields
+	if nickname.Valid {
+		user.Nickname = &nickname.String
+	}
+	if aboutMe.Valid {
+		user.AboutMe = &aboutMe.String
+	}
+	if avatarPath.Valid {
+		user.AvatarPath = &avatarPath.String
+	}
+	user.IsPublic = isPublicInt == 1
+
+	return &user, nil
 }
 
-// GetAllUsers gets all users (Updated signature and query to fetch all fields)
-func GetAllUsers(db *sql.DB) ([]User, error) { // Corrected signature
-    query := `
+
+// USER PROFILE (Heavy Query - For Profile Pages)
+
+
+// GetUserProfileByID - Full profile data with follower/post counts
+func GetUserProfileByID(db *sql.DB, userID int) (*User, error) {
+	var user User
+	var nickname sql.NullString
+	var aboutMe sql.NullString
+	var avatarPath sql.NullString
+	var isPublicInt int
+
+	query := `
+        SELECT 
+            u.id, u.email, u.password_hash, u.first_name, u.last_name, u.date_of_birth,
+            u.nickname, u.about_me, u.avatar, u.is_public, u.created_at,
+
+            -- Followers Count (Accepted)
+            COALESCE((SELECT COUNT(*) FROM follows WHERE followee_id = u.id AND status = 'accepted'), 0),
+
+            -- Following Count (Accepted)
+            COALESCE((SELECT COUNT(*) FROM follows WHERE follower_id = u.id AND status = 'accepted'), 0),
+
+            -- Pending Requests (Received)
+            COALESCE((SELECT COUNT(*) FROM follows WHERE followee_id = u.id AND status = 'pending'), 0),
+
+            -- Posts Count (Safe if posts table doesn't exist yet)
+            COALESCE((SELECT COUNT(*) FROM posts WHERE user_id = u.id), 0)
+
+        FROM users u
+        WHERE u.id = ?
+    `
+
+	err := db.QueryRow(query, userID).Scan(
+		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName, &user.LastName,
+		&user.DateOfBirth, &nickname, &aboutMe, &avatarPath, &isPublicInt,
+		&user.CreatedAt, &user.FollowersCount, &user.FollowingCount,
+		&user.PendingCount, &user.PostsCount,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// Map nullable fields
+	if nickname.Valid {
+		user.Nickname = &nickname.String
+	}
+	if aboutMe.Valid {
+		user.AboutMe = &aboutMe.String
+	}
+	if avatarPath.Valid {
+		user.AvatarPath = &avatarPath.String
+	}
+	user.IsPublic = isPublicInt == 1
+
+	return &user, nil
+}
+
+
+// FOLLOW SYSTEM
+
+
+// CheckFollowStatus returns "none", "pending", "accepted", or "declined"
+func CheckFollowStatus(db *sql.DB, followerID, followeeID int) (string, error) {
+	var status string
+	err := db.QueryRow(`
+        SELECT status FROM follows 
+        WHERE follower_id = ? AND followee_id = ?`,
+		followerID, followeeID).Scan(&status)
+
+	if err == sql.ErrNoRows {
+		return "none", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return status, nil
+}
+
+
+// USER LISTING 
+
+
+// GetAllUsers - Returns list of all users (FIXED: removed password_hash from scan)
+func GetAllUsers(db *sql.DB) ([]User, error) {
+	query := `
         SELECT 
             id, email, first_name, last_name, date_of_birth, 
             nickname, about_me, avatar, is_public, created_at
-        FROM users ORDER BY created_at DESC`
+        FROM users 
+        ORDER BY created_at DESC`
 
-    rows, err := db.Query(query) // Using passed 'db' argument
-    if err != nil {
-        return nil, err
-    }
-    defer rows.Close()
+	rows, err := db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 
-    var users []User
-    for rows.Next() {
-        var user User
-        err := rows.Scan(
-            &user.ID,
-            &user.Email,
-            &user.PasswordHash,
-            &user.FirstName,
-            &user.LastName,
-            &user.DateOfBirth,
-            &user.Nickname,
-            &user.AboutMe,
-            &user.AvatarPath,
-            &user.IsPublic,
-            &user.CreatedAt,
-        )
-        if err != nil {
-            return nil, err
-        }
-        users = append(users, user)
-    }
-    return users, nil
+	var users []User
+	for rows.Next() {
+		var user User
+		var nickname sql.NullString
+		var aboutMe sql.NullString
+		var avatarPath sql.NullString
+		var isPublicInt int
+
+		err := rows.Scan(
+			&user.ID, &user.Email, &user.FirstName, &user.LastName,
+			&user.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+			&isPublicInt, &user.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		// Map nullable fields
+		if nickname.Valid {
+			user.Nickname = &nickname.String
+		}
+		if aboutMe.Valid {
+			user.AboutMe = &aboutMe.String
+		}
+		if avatarPath.Valid {
+			user.AvatarPath = &avatarPath.String
+		}
+		user.IsPublic = isPublicInt == 1
+
+		users = append(users, user)
+	}
+	return users, nil
 }
 
-// and here is the session things..
+
+// SESSION MANAGEMENT
+
 
 func CreateSession(db *sql.DB, userID int) (*Session, error) {
-    sessionUUID := uuid.Must(uuid.NewV4()).String()
+	sessionUUID := uuid.Must(uuid.NewV4()).String()
+	expiry := time.Now().Add(24 * time.Hour)
 
-    expiry := time.Now().Add(24 * time.Hour)
+	_, err := db.Exec(`INSERT INTO sessions (uuid, user_id, expiry) VALUES (?,?,?)`,
+		sessionUUID, userID, expiry)
+	if err != nil {
+		return nil, err
+	}
 
-    _, err := db.Exec(`INSERT INTO sessions (uuid, user_id, expiry) VALUES (?,?,?)`, sessionUUID, userID, expiry)
-    if err != nil {
-        return nil, err
-    }
-
-    return &Session{
-        UUID:   sessionUUID,
-        UserID: userID,
-        Expiry: expiry,
-    }, nil
+	return &Session{
+		UUID:   sessionUUID,
+		UserID: userID,
+		Expiry: expiry,
+	}, nil
 }
 
-func GetSessionByUUID(db *sql.DB, sessionUUID string) (*Session, error) { // Corrected argument name
-    var session Session
-    query := `SELECT uuid, user_id, expiry FROM sessions WHERE uuid = ? AND expiry > ?`
+func GetSessionByUUID(db *sql.DB, sessionUUID string) (*Session, error) {
+	var session Session
+	query := `SELECT uuid, user_id, expiry FROM sessions WHERE uuid = ? AND expiry > ?`
 
-    err := db.QueryRow(query, sessionUUID, time.Now()).Scan( // Using passed 'db' argument
-        &session.UUID, &session.UserID, &session.Expiry,
-    )
-    if err != nil {
-        return nil, err
-    }
-    return &session, nil
+	err := db.QueryRow(query, sessionUUID, time.Now()).Scan(
+		&session.UUID, &session.UserID, &session.Expiry,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &session, nil
 }
 
-func DeleteSession(db *sql.DB, sessionUUID string) error { // Corrected argument name
-    query := `DELETE FROM sessions WHERE uuid = ?`
-    _, err := db.Exec(query, sessionUUID) // Using passed 'db' argument
-    return err
+func DeleteSession(db *sql.DB, sessionUUID string) error {
+	query := `DELETE FROM sessions WHERE uuid = ?`
+	_, err := db.Exec(query, sessionUUID)
+	return err
 }

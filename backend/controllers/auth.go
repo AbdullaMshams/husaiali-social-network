@@ -6,7 +6,7 @@ import (
 	"log"
 	"net/http"
 	"social-network-backend/backend/models"
-"social-network-backend/backend/pkg/db/session"
+	"social-network-backend/backend/pkg/db/session"
 	"strings"
 )
 
@@ -41,87 +41,101 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var nickname *string
+	var aboutMe *string
+	var avatarPath *string
+
+	if input.Nickname != "" {
+		nickname = &input.Nickname
+	}
+	if input.AboutMe != "" {
+		aboutMe = &input.AboutMe
+	}
+	if input.AvatarPath != "" {
+		avatarPath = &input.AvatarPath
+	}
+
 	newUser := &models.User{
 		Email:        input.Email,
 		PasswordHash: input.Password,
 		FirstName:    input.FirstName,
 		LastName:     input.LastName,
 		DateOfBirth:  input.DateOfBirth,
-		Nickname:     sql.NullString{String: input.Nickname, Valid: input.Nickname != ""},
-		AboutMe:      sql.NullString{String: input.AboutMe, Valid: input.AboutMe != ""},
-		AvatarPath:   sql.NullString{String: input.AvatarPath, Valid: input.AvatarPath != ""},
-		IsPublic:     1,
+		Nickname:     nickname,
+		AboutMe:      aboutMe,
+		AvatarPath:   avatarPath,
+		IsPublic:     true,
 	}
 
-	if err := models.CreateUser(h.DB, newUser); err != nil{
-		if strings.Contains(err.Error(), "UNIQUE constraint failed!"){
+	if err := models.CreateUser(h.DB, newUser); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed!") {
 			http.Error(w, "Email address is already in use", http.StatusConflict)
 			return
 		}
 		log.Printf("Error creating user: %v", err)
-        http.Error(w, "Registration failed", http.StatusInternalServerError)
-        return
+		http.Error(w, "Registration failed", http.StatusInternalServerError)
+		return
 	}
 
 	w.WriteHeader(http.StatusCreated)
-    w.Header().Set("Content-Type", "application/json")
-    json.NewEncoder(w).Encode(map[string]string{"message": "Registration successful."})
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "Registration successful."})
 
 }
 
 func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
-    if r.Method != http.MethodPost {
-        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-        return
-    }
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 
-    // 1. Define Input and Decode Request
-    var input struct {
-        Email    string `json:"email"`
-        Password string `json:"password"`
-    }
-    if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-        http.Error(w, "Invalid request body", http.StatusBadRequest)
-        return
-    }
+	// 1. Define Input and Decode Request
+	var input struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
 
-    // 2. Retrieve User from Model
-    user, err := models.GetUserByEmail(h.DB, input.Email)
-    if err == sql.ErrNoRows {
-        http.Error(w, "Invalid credentials", http.StatusUnauthorized) 
-        return
-    } else if err != nil {
-        log.Printf("DB error on user lookup: %v", err)
-        http.Error(w, "Login failed", http.StatusInternalServerError)
-        return
-    }
+	// 2. Retrieve User from Model
+	user, err := models.GetUserByEmail(h.DB, input.Email)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		return
+	} else if err != nil {
+		log.Printf("DB error on user lookup: %v", err)
+		http.Error(w, "Login failed", http.StatusInternalServerError)
+		return
+	}
 
-    // 3. Verify Password
-    if !user.CheckPassword(input.Password) {
-        http.Error(w, "Invalid credentials", http.StatusUnauthorized)
-        return
-    }
+	// 3. Verify Password
+	if !user.CheckPassword(input.Password) {
+		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		return
+	}
 
-    // 4. Create Session in Database
-    userSession, err := models.CreateSession(h.DB, user.ID)
-    if err != nil {
-        log.Printf("Error creating session: %v", err)
-        http.Error(w, "Failed to establish session", http.StatusInternalServerError)
-        return
-    }
+	// 4. Create Session in Database
+	userSession, err := models.CreateSession(h.DB, user.ID)
+	if err != nil {
+		log.Printf("Error creating session: %v", err)
+		http.Error(w, "Failed to establish session", http.StatusInternalServerError)
+		return
+	}
 
-    // 5. Set Session Cookie (using Phase 2 package)
-    session.SetCookie(w, userSession.UUID, userSession.Expiry)
+	// 5. Set Session Cookie (using Phase 2 package)
+	session.SetCookie(w, userSession.UUID, userSession.Expiry)
 
-    // 6. Success Response
-    w.Header().Set("Content-Type", "application/json")
-    json.NewEncoder(w).Encode(map[string]string{"message": "Login successful"})
+	// 6. Success Response
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"message": "Login successful"})
 }
 
-func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
+func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-        return
+		return
 	}
 
 	sessionId, err := session.GetSessionIDFromRequest(r)
@@ -133,19 +147,27 @@ func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
 	sess, err := models.GetSessionByUUID(h.DB, sessionId)
 	if err == sql.ErrNoRows {
 		session.ClearCookie(w)
-        http.Error(w, "Session expired or invalid", http.StatusUnauthorized)
-        return
-    } else if err != nil {
-        log.Printf("DB error on session lookup: %v", err)
-        http.Error(w, "Server error during validation", http.StatusInternalServerError)
-        return
-    }
+		http.Error(w, "Session expired or invalid", http.StatusUnauthorized)
+		return
+	} else if err != nil {
+		log.Printf("DB error on session lookup: %v", err)
+		http.Error(w, "Server error during validation", http.StatusInternalServerError)
+		return
+	}
 
 	user, err := models.GetUserByID(h.DB, sess.UserID)
 	if err != nil {
 		log.Printf("DB error on user lookup for session: %v", err)
-        http.Error(w, "User not found", http.StatusNotFound)
-        return
+		http.Error(w, "User not found", http.StatusNotFound)
+		return
+	}
+
+	// Helper function to safely dereference string pointers
+	getStringValue := func(s *string) string {
+		if s != nil {
+			return *s
+		}
+		return ""
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -155,9 +177,9 @@ func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
 			"email":         user.Email,
 			"first_name":    user.FirstName,
 			"last_name":     user.LastName,
-			"nickname":      user.Nickname.String,
-			"avatar":        user.AvatarPath.String,
-			"about_me":      user.AboutMe.String,
+			"nickname":      getStringValue(user.Nickname),
+			"avatar":        getStringValue(user.AvatarPath),
+			"about_me":      getStringValue(user.AboutMe),
 			"date_of_birth": user.DateOfBirth,
 		},
 	})
@@ -200,50 +222,47 @@ func (h *AuthHandler) HandleGetUsers(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(users)
 }
 
-
-
 func (h *AuthHandler) LogoutHandler(w http.ResponseWriter, r *http.Request) {
-    if r.Method != http.MethodPost {
-        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-        return
-    }
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 
-    // 1 & 2. Get Session ID from Cookie
-    sessionID, err := session.GetSessionIDFromRequest(r)
-    
-    // 3. Handle No Session (already logged out)
-    if err != nil {
-        session.ClearCookie(w) // Ensure the client cookie is cleared regardless
-        w.WriteHeader(http.StatusOK)
-        json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully (session not found)."})
-        return
-    }
+	// 1 & 2. Get Session ID from Cookie
+	sessionID, err := session.GetSessionIDFromRequest(r)
 
-    // 4. Delete Session from Database (Model Call)
-    if err := models.DeleteSession(h.DB, sessionID); err != nil {
-        log.Printf("Error deleting session from DB: %v", err)
-        // We log the server error but proceed to clear the client cookie anyway.
-    }
+	// 3. Handle No Session (already logged out)
+	if err != nil {
+		session.ClearCookie(w) // Ensure the client cookie is cleared regardless
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully (session not found)."})
+		return
+	}
 
-    // 5. Clear Session Cookie (using Phase 2 package)
-    session.ClearCookie(w)
+	// 4. Delete Session from Database (Model Call)
+	if err := models.DeleteSession(h.DB, sessionID); err != nil {
+		log.Printf("Error deleting session from DB: %v", err)
+		// We log the server error but proceed to clear the client cookie anyway.
+	}
 
-    // 6. Success Response
-    w.WriteHeader(http.StatusOK)
-    json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully."})
+	// 5. Clear Session Cookie (using Phase 2 package)
+	session.ClearCookie(w)
+
+	// 6. Success Response
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully."})
 }
 
-
 func GetAuthenticatedUserID(db *sql.DB, r *http.Request) (int, error) {
-   sessionID, err := session.GetSessionIDFromRequest(r)
-   if err != nil {
-	  return 0, err
-   }
+	sessionID, err := session.GetSessionIDFromRequest(r)
+	if err != nil {
+		return 0, err
+	}
 
-   sess, err := models.GetSessionByUUID(db, sessionID)
-   if err != nil {
-	  return 0, err
-   }
+	sess, err := models.GetSessionByUUID(db, sessionID)
+	if err != nil {
+		return 0, err
+	}
 
-   return sess.UserID, nil
+	return sess.UserID, nil
 }
