@@ -13,27 +13,18 @@ import (
     "time"
 
     "social-network-backend/backend/models"
+    "social-network-backend/backend/pkg/db"
 )
 
-// devAuthUserID returns user id from X-User-ID header (temporary for development)
-func devAuthUserID(r *http.Request) (int, error) {
-    idStr := r.Header.Get("X-User-ID")
-    if idStr == "" {
-        return 0, fmt.Errorf("missing X-User-ID header")
-    }
-    id, err := strconv.Atoi(idStr)
-    if err != nil || id <= 0 {
-        return 0, fmt.Errorf("invalid X-User-ID header")
-    }
-    return id, nil
-}
+// authUserID returns the authenticated user ID from the session cookie
+func authUserID(r *http.Request) (int, error) { return GetAuthenticatedUserID(db.DB, r) }
 
 // HandleCreatePost handles POST /api/posts
 func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
     // CORS & method
     // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-    w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User-ID")
+    w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
     if r.Method == http.MethodOptions {
         return
     }
@@ -42,7 +33,7 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    userID, err := devAuthUserID(r)
+    userID, err := authUserID(r)
     if err != nil {
         http.Error(w, err.Error(), http.StatusUnauthorized)
         return
@@ -102,7 +93,7 @@ func HandleGetFeed(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
         return
     }
-    viewerID, err := devAuthUserID(r)
+    viewerID, err := authUserID(r)
     if err != nil {
         http.Error(w, err.Error(), http.StatusUnauthorized)
         return
@@ -125,7 +116,7 @@ func HandleGetUserPosts(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
         return
     }
-    viewerID, err := devAuthUserID(r)
+    viewerID, err := authUserID(r)
     if err != nil {
         http.Error(w, err.Error(), http.StatusUnauthorized)
         return
@@ -159,7 +150,7 @@ func HandleGetPost(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
         return
     }
-    viewerID, err := devAuthUserID(r)
+    viewerID, err := authUserID(r)
     if err != nil {
         http.Error(w, err.Error(), http.StatusUnauthorized)
         return
@@ -186,7 +177,7 @@ func HandleGetPost(w http.ResponseWriter, r *http.Request) {
 func HandleAddComment(w http.ResponseWriter, r *http.Request) {
     // w.Header().Set("Access-Control-Allow-Origin", "*")
     w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-    w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User-ID")
+    w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
     if r.Method == http.MethodOptions {
         return
     }
@@ -194,7 +185,7 @@ func HandleAddComment(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
         return
     }
-    userID, err := devAuthUserID(r)
+    userID, err := authUserID(r)
     if err != nil {
         http.Error(w, err.Error(), http.StatusUnauthorized)
         return

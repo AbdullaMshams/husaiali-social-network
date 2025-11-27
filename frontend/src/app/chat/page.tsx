@@ -1,6 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+// Disable static prerendering for this page to allow useSearchParams without a Suspense boundary.
+export const dynamic = 'force-dynamic';
+
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -13,7 +16,15 @@ interface Message {
   type: 'message' | 'system';
 }
 
-export default function ChatPage() {
+// Shape of history messages returned by backend on room join
+type RawHistoryMessage = {
+  message_id?: number | string;
+  from: number;
+  content: string;
+  timestamp: string;
+};
+
+function ChatContent() {
   const searchParams = useSearchParams();
   const groupId = searchParams.get('group_id');
   const groupName = searchParams.get('group_name') || 'Chat Room';
@@ -99,13 +110,13 @@ export default function ChatPage() {
           // Backend sends message history when joining room
           console.log('Received chat history:', data);
           if (data.messages && Array.isArray(data.messages)) {
-            const historyMessages = data.messages.map((msg: any) => ({
-              id: msg.message_id?.toString() || Date.now().toString(),
+            const historyMessages = data.messages.map((msg: RawHistoryMessage) => ({
+              id: (msg.message_id !== undefined ? String(msg.message_id) : Date.now().toString()),
               user_id: msg.from,
               username: `User ${msg.from}`,
               content: msg.content,
               timestamp: msg.timestamp,
-              type: 'message',
+              type: 'message' as const,
             }));
             console.log(`Adding ${historyMessages.length} history messages to chat`);
             setMessages(prev => {
@@ -159,7 +170,7 @@ export default function ChatPage() {
         websocket.close();
       }
     };
-  }, [groupId, groupName]); // Only reconnect when group changes
+  }, [groupId, groupName, currentUserId]); // Include currentUserId for lint rule; reconnect if it changes
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,5 +343,13 @@ export default function ChatPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading chat…</div>}>
+      <ChatContent />
+    </Suspense>
   );
 }
