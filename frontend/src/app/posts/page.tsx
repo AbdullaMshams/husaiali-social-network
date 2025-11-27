@@ -1,27 +1,43 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from "react";
-import { useAuth } from "@/context/AuthContext";
+import React, { useEffect, useState } from 'react';
+import { getSessionUser, type SessionUser } from '@/lib/api/auth';
 
 type Post = {
   id: number;
   user_id: number;
   content?: string;
   image_path?: string;
-  visibility: "public" | "followers";
+  visibility: 'public' | 'followers';
   created_at: string;
 };
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8082";
+const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8082';
 
 export default function PostsPage() {
-  const [content, setContent] = useState("");
-  const [visibility, setVisibility] = useState<"public" | "followers">("public");
+  const [content, setContent] = useState('');
+  const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
   const [image, setImage] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
-  const { user, isLoading } = useAuth();
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [isLoadingUser, setIsLoadingUser] = useState(true);
+
+  // Load current user
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const user = await getSessionUser();
+        setCurrentUser(user);
+      } catch (err) {
+        console.error('Not authenticated:', err);
+      } finally {
+        setIsLoadingUser(false);
+      }
+    }
+    loadUser();
+  }, []);
 
   async function loadFeed() {
     setError(null);
@@ -41,15 +57,18 @@ export default function PostsPage() {
   }
 
   useEffect(() => {
-    // Only load when auth state is resolved
-    if (!isLoading) {
+    if (!isLoadingUser && currentUser) {
       loadFeed();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading]);
+  }, [isLoadingUser, currentUser]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!content.trim() && !image) {
+      setError('Please add some content or an image');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -77,89 +96,178 @@ export default function PostsPage() {
     }
   }
 
-  if (isLoading) {
+  if (isLoadingUser) {
     return (
-      <div style={{ maxWidth: 800, margin: "20px auto", padding: 16 }}>
-        <p>Loading...</p>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-border"></div>
       </div>
     );
   }
 
-  if (!user) {
+  if (!currentUser) {
     return (
-      <div style={{ maxWidth: 800, margin: "20px auto", padding: 16 }}>
-        <h1>Posts</h1>
-        <p>You need to be logged in to view and create posts.</p>
-        <a href="/login" style={{ color: "#2563eb" }}>Go to Login</a>
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="max-w-md w-full p-8 bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+          <h1 className="text-3xl font-heading text-foreground mb-4">Posts</h1>
+          <p className="text-foreground/80 font-base mb-6">
+            You need to be logged in to view and create posts.
+          </p>
+          <a
+            href="/login"
+            className="inline-block px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+          >
+            Go to Login
+          </a>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: 800, margin: "20px auto", padding: 16 }}>
-      <h1>Posts</h1>
-      <p style={{ color: "#666" }}>
-        Backend: <code>{BACKEND}</code>
-      </p>
-      <div style={{ marginBottom: 16, display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ fontSize: 14, color: "#555" }}>Logged in as: {user.email}</span>
-        <button onClick={loadFeed}>Reload feed</button>
-      </div>
-
-      <form onSubmit={onSubmit} style={{ border: "1px solid #ddd", padding: 12, borderRadius: 8, marginBottom: 24 }}>
-        <h3>Create a post</h3>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="What's on your mind?"
-            rows={3}
-          />
-          <div>
-            <label>
-              Visibility:&nbsp;
-              <select
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as "public" | "followers")}
-              >
-                <option value="public">Public</option>
-                <option value="followers">Followers</option>
-              </select>
-            </label>
+    <div className="min-h-screen bg-background p-6">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <h1 className="text-4xl font-heading text-foreground">Posts</h1>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-base text-foreground/60">
+              {currentUser.nickname || currentUser.email}
+            </span>
+            <button
+              onClick={loadFeed}
+              className="px-4 py-2 bg-background border-2 border-border rounded-base font-heading text-sm hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+            >
+              Reload
+            </button>
           </div>
-          <div>
-            <input type="file" accept="image/png,image/jpeg,image/gif" onChange={(e) => setImage(e.target.files?.[0] || null)} />
-            {image ? <span style={{ marginLeft: 8 }}>{image.name}</span> : null}
-          </div>
-          <button type="submit" disabled={loading}>{loading ? "Posting..." : "Post"}</button>
-          {error ? <div style={{ color: "crimson" }}>{error}</div> : null}
         </div>
-      </form>
 
-      <h3>Feed</h3>
-      {posts.length === 0 ? (
-        <p>No posts yet.</p>
-      ) : (
-        <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-          {posts.map((p) => (
-            <li key={p.id} style={{ border: "1px solid #eee", borderRadius: 8, padding: 12 }}>
-              <div style={{ fontSize: 12, color: "#666" }}>
-                Post #{p.id} • user {p.user_id} • {new Date(p.created_at).toLocaleString()} • {p.visibility}
-              </div>
-              {p.content ? <p style={{ whiteSpace: "pre-wrap" }}>{p.content}</p> : null}
-              {p.image_path ? (
-                <div>
-                  <img
-                    src={`${BACKEND}${p.image_path}`}
-                    alt="post image"
-                    style={{ maxWidth: "100%", borderRadius: 8, border: "1px solid #ddd" }}
-                  />
+        {/* Create Post Form */}
+        <form
+          onSubmit={onSubmit}
+          className="p-6 bg-secondary-background border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)]"
+        >
+          <h3 className="text-2xl font-heading text-foreground mb-4">Create a Post</h3>
+          <div className="space-y-4">
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What's on your mind?"
+              rows={4}
+              className="w-full px-4 py-3 bg-background text-foreground border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+            />
+
+            <div className="flex gap-4 items-center">
+              <label className="flex items-center gap-2 font-base text-foreground">
+                <span className="font-heading">Visibility:</span>
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as 'public' | 'followers')}
+                  className="px-3 py-2 bg-background border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="public">Public</option>
+                  <option value="followers">Followers</option>
+                </select>
+              </label>
+            </div>
+
+            <div>
+              <label className="inline-block px-4 py-2 bg-background border-2 border-border rounded-base font-heading cursor-pointer hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif"
+                  onChange={(e) => setImage(e.target.files?.[0] || null)}
+                  className="hidden"
+                />
+                {image ? `📷 ${image.name}` : '📷 Add Image'}
+              </label>
+              {image && (
+                <button
+                  type="button"
+                  onClick={() => setImage(null)}
+                  className="ml-3 text-sm font-base text-foreground/60 hover:text-foreground underline"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={loading || (!content.trim() && !image)}
+                className="px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+              >
+                {loading ? 'Posting...' : 'Post'}
+              </button>
+              {error && (
+                <div className="flex-1 flex items-center px-4 py-2 bg-red-100 border-2 border-red-500 rounded-base">
+                  <span className="text-sm font-base text-red-700">{error}</span>
                 </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+              )}
+            </div>
+          </div>
+        </form>
+
+        {/* Feed */}
+        <div>
+          <h3 className="text-2xl font-heading text-foreground mb-4">Feed</h3>
+          {posts.length === 0 ? (
+            <div className="p-8 text-center bg-secondary-background border-2 border-border rounded-base">
+              <p className="text-foreground/60 font-base">No posts yet. Be the first to post!</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {posts.map((p) => (
+                <div
+                  key={p.id}
+                  className="p-6 bg-secondary-background border-4 border-border rounded-base shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all"
+                >
+                  {/* Post Header */}
+                  <div className="flex items-center justify-between mb-3 pb-3 border-b-2 border-border/30">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-main rounded-base border-2 border-border flex items-center justify-center">
+                        <span className="text-main-foreground font-heading">
+                          {p.user_id}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="font-heading text-foreground">User #{p.user_id}</p>
+                        <p className="text-xs font-base text-foreground/60">
+                          {new Date(p.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={`px-3 py-1 rounded-base border-2 border-border text-xs font-heading ${
+                      p.visibility === 'public'
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-yellow-100 text-yellow-700'
+                    }`}>
+                      {p.visibility === 'public' ? '🌍 Public' : '👥 Followers'}
+                    </span>
+                  </div>
+
+                  {/* Post Content */}
+                  {p.content && (
+                    <p className="font-base text-foreground whitespace-pre-wrap mb-4">{p.content}</p>
+                  )}
+
+                  {/* Post Image */}
+                  {p.image_path && (
+                    <div className="rounded-base border-2 border-border overflow-hidden">
+                      <img
+                        src={`${BACKEND}${p.image_path}`}
+                        alt="post image"
+                        className="w-full object-contain max-h-96"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

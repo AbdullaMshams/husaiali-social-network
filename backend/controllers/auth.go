@@ -127,6 +127,7 @@ func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
 	sessionId, err := session.GetSessionIDFromRequest(r)
 	if err != nil {
 		http.Error(w, "Not authenticated", http.StatusUnauthorized)
+		return
 	}
 
 	sess, err := models.GetSessionByUUID(h.DB, sessionId)
@@ -147,12 +148,19 @@ func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request){
         return
 	}
 
-w.Header().Set("Content-Type", "application/json")
-json.NewEncoder(w).Encode(map[string]any{
-	"id": user.ID,
-	"email" : user.Email,
-	"firstName" : user.FirstName,
-})
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"user": map[string]any{
+			"id":            user.ID,
+			"email":         user.Email,
+			"first_name":    user.FirstName,
+			"last_name":     user.LastName,
+			"nickname":      user.Nickname.String,
+			"avatar":        user.AvatarPath.String,
+			"about_me":      user.AboutMe.String,
+			"date_of_birth": user.DateOfBirth,
+		},
+	})
 
 }
 

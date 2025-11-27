@@ -117,15 +117,25 @@ func main() {
 		controllers.HandleGetPost(w, r)
 	})
 
-	// User posts
+	// User routes - Combined handler for /api/users/* paths
 	router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
-		// /api/users/:id/posts
-		if filepath.Base(r.URL.Path) == "posts" {
+		path := strings.TrimPrefix(r.URL.Path, "/api/users/")
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+
+		switch {
+		case len(parts) == 2 && parts[1] == "posts":
+			// /api/users/:id/posts
 			controllers.HandleGetUserPosts(w, r)
-			return
+		case len(parts) == 2 && parts[1] == "followers":
+			// /api/users/:id/followers
+			controllers.ListFollowersHandler(dbConn)(w, r)
+		case len(parts) == 2 && parts[1] == "following":
+			// /api/users/:id/following
+			controllers.ListFollowingHandler(dbConn)(w, r)
+		default:
+			// Default: GET /api/users - Get all users
+			authHandler.HandleGetUsers(w, r)
 		}
-		// Call the method on the authHandler instance (HandleGetUsers is a method on *AuthHandler)
-		authHandler.HandleGetUsers(w, r)
 	})
 
 	// Reverse proxy to Next.js dev server so frontend is reachable via this backend port
@@ -165,20 +175,6 @@ router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) 
     }
 })
 
-// User-specific follower lists
-router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
-    path := strings.TrimPrefix(r.URL.Path, "/api/users/")
-    parts := strings.Split(strings.Trim(path, "/"), "/")
-
-    switch {
-    case len(parts) == 2 && parts[1] == "followers":
-        controllers.ListFollowersHandler(dbConn)(w, r)
-    case len(parts) == 2 && parts[1] == "following":
-        controllers.ListFollowingHandler(dbConn)(w, r)
-    default:
-        http.NotFound(w, r)
-    }
-})
 
 	// Group routes
 	router.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
@@ -237,12 +233,6 @@ router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	})
 
-	
-
-	// Serve static files (uploaded images)
-	router.HandleFunc("/uploads/", func(w http.ResponseWriter, r *http.Request) {
-		http.StripPrefix("/uploads/", http.FileServer(http.Dir("uploads"))).ServeHTTP(w, r)
-	})
 
 	// WebSocket route
 	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
