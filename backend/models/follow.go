@@ -1,6 +1,10 @@
 package models
 
-import "database/sql"
+import (
+	"database/sql"
+	"encoding/json"
+	"log"
+)
 
 type Follow struct {
 	ID         int    `json:"id"`
@@ -35,7 +39,33 @@ func FollowUser(db *sql.DB, followerID, followedID int) error {
 
     // Otherwise create a follow request
     _, err = db.Exec(`INSERT OR IGNORE INTO follows (follower_id, followed_id, status) VALUES (?, ?, 'pending')`, followerID, followedID)
-    return err
+    if err != nil {
+        return err
+    }
+
+    // Store a notification for the followed user so they can see the request later
+    follower, ferr := GetUserByID(db, followerID)
+    if ferr != nil {
+        // not critical, just log
+        log.Printf("⚠️ could not fetch follower info for notification: %v", ferr)
+        return nil
+    }
+
+    payload := map[string]interface{}{
+        "follower_id":   followerID,
+        "follower_name": follower.FirstName + " " + follower.LastName,
+    }
+    if follower.AvatarPath.Valid {
+        payload["follower_avatar"] = follower.AvatarPath.String
+    }
+    payloadBytes, _ := json.Marshal(payload)
+
+    if _, nerr := db.Exec(`INSERT INTO notifications (user_id, actor_id, type, payload) VALUES (?, ?, ?, ?)`, followedID, followerID, "follow_request", string(payloadBytes)); nerr != nil {
+        log.Printf("❌ failed to insert notification for follow request: %v", nerr)
+        // don't fail the follow creation because of notification insert
+    }
+
+    return nil
 }
 
 func RespondToFollowRequest(db *sql.DB, followerID, followedID int, accept bool) error {

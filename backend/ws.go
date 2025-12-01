@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"math/rand"
 	"net/http"
@@ -40,6 +41,10 @@ type OutgoingMessage struct {
 	TimeStamp string `json:"timestamp"`
 	IsTyping  bool   `json:"is_typing,omitempty"`
 	Room      string `json:"room,omitempty"`
+	// Notification fields
+	NotifTitle   string      `json:"notif_title,omitempty"`
+	NotifMessage string      `json:"notif_message,omitempty"`
+	NotifData    interface{} `json:"notif_data,omitempty"`
 }
 
 
@@ -197,6 +202,10 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 		case "chat_message":
 			processMessage(db, dummyUserID, IncomingMessage)
+
+		case "follow_request":
+			// Send follow request notification to target user
+			HandleFollowRequest(dummyUserID, IncomingMessage.To, db)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
@@ -367,3 +376,58 @@ func sendChatHistory(db *sql.DB, conn *websocket.Conn, room string, userID int) 
 		log.Printf("✅ Sent %d chat history messages to user for room %s", len(outgoingMessages), room)
 	}
 }
+
+// HandleFollowRequest sends a follow request notification via WebSocket
+func HandleFollowRequest(followerID int, followedID int, db *sql.DB) {
+	// Get follower info from database
+	follower, err := models.GetUserByID(db, followerID)
+	if err != nil {
+		log.Printf("❌ Failed to get follower info: %v", err)
+		return
+	}
+
+	// Build avatar URL
+	avatarURL := ""
+	if follower.AvatarPath.Valid {
+		avatarURL = follower.AvatarPath.String
+	}
+
+	// Create notification payload
+	notification := OutgoingMessage{
+		Type:      "follow_request",
+		From:      followerID,
+		To:        followedID,
+		TimeStamp: time.Now().Format("2006-01-02 15:04:05"),
+		NotifTitle: fmt.Sprintf("%s wants to follow you", follower.FirstName),
+		NotifMessage: fmt.Sprintf("%s %s sent you a follow request", follower.FirstName, follower.LastName),
+		NotifData: map[string]interface{}{
+			"follower_id":   followerID,
+			"follower_name": follower.FirstName + " " + follower.LastName,
+			"follower_avatar": avatarURL,
+		},
+	}
+
+	// Ensure follow request / follow row is created in DB (this will also persist notification for pending requests)
+	if err := models.FollowUser(db, followerID, followedID); err != nil {
+		log.Printf("❌ Failed to create follow relationship for %d -> %d: %v", followerID, followedID, err)
+		// continue: still attempt to send WS notification if possible
+	}
+
+	// Send to the target user if they're online
+	ClientsMutex.Lock()
+	if targetClient, exists := Clients[followedID]; exists {
+		responseJSON, _ := json.Marshal(notification)
+		err := targetClient.WriteMessage(websocket.TextMessage, responseJSON)
+		if err != nil {
+			log.Printf("❌ Failed to send follow request notification to user %d: %v", followedID, err)
+			delete(Clients, followedID)
+		} else {
+			log.Printf("✅ Follow request notification sent to user %d from user %d", followedID, followerID)
+		}
+	} else {
+		log.Printf("⚠️ User %d is not online, notification will be queued in database", followedID)
+		// TODO: Save notification to database for offline users
+	}
+	ClientsMutex.Unlock()
+}
+
