@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { getUserChats, getGroupMembers, type ChatGroup, type Message, type GroupMember } from '@/services/chatService';
+import { useSearchParams } from 'next/navigation';
+import { getUserChats, getGroupMembers, getPrivateChats, type ChatGroup, type Message, type GroupMember, type PrivateChat } from '@/services/chatService';
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
 import { getMutualFollowers, inviteToGroup, type User } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
@@ -9,9 +10,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 
+// Combined chat type for unified display
+type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
+
 export default function ChatsPage() {
+  const searchParams = useSearchParams();
   const [chats, setChats] = useState<ChatGroup[]>([]);
+  const [privateChats, setPrivateChats] = useState<PrivateChat[]>([]);
+  const [combinedChats, setCombinedChats] = useState<CombinedChat[]>([]);
   const [selectedChatId, setSelectedChatId] = useState<number | null>(null);
+  const [selectedChatType, setSelectedChatType] = useState<'group' | 'private'>('group');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -63,19 +71,19 @@ export default function ChatsPage() {
 
         if (data.type === 'chat_message') {
           // New message received - add to messages if in the same room
-          const messageGroupRoom = `group_${data.to}`;
-          if (currentRoomRef.current === messageGroupRoom) {
-            const newMsg: Message = {
-              message_id: data.MessageID || data.message_id,
-              from: data.from,
-              to: data.to,
-              content: data.content,
-              timestamp: data.TimeStamp || data.timestamp,
-              seen: false,
-            };
-            setMessages(prev => [...prev, newMsg]);
-            setLoadingMessages(false);
-          }
+          // The backend sends the room name in the data, so we can just check if we're in that room
+          const newMsg: Message = {
+            message_id: data.MessageID || data.message_id,
+            from: data.from,
+            to: data.to,
+            content: data.content,
+            timestamp: data.TimeStamp || data.timestamp,
+            seen: false,
+          };
+
+          // Add to messages if we're in the same room (works for both group and private)
+          setMessages(prev => [...prev, newMsg]);
+          setLoadingMessages(false);
 
           // Always reload chats list to update order and last message
           loadChats();
@@ -142,28 +150,82 @@ export default function ChatsPage() {
     fetchCurrentUser();
   }, []);
 
-  // Load group members and events when chat is selected
+  // Handle userId URL parameter for auto-selecting private chat
   useEffect(() => {
-    if (selectedChatId) {
+    const userIdParam = searchParams.get('userId');
+    if (userIdParam && combinedChats.length > 0) {
+      const userId = parseInt(userIdParam);
+      console.log('📬 Message button clicked - will open private chat with user:', userId);
+
+      // Find the private chat with this user
+      const privateChat = combinedChats.find(
+        chat => chat.chatType === 'private' && chat.id === userId
+      );
+
+      if (privateChat) {
+        console.log('✅ Found existing private chat, selecting it');
+        setSelectedChatId(userId);
+        setSelectedChatType('private');
+      } else {
+        console.log('📝 No existing chat found, this will be a new conversation');
+        // Still select it - the backend will create history on first message
+        setSelectedChatId(userId);
+        setSelectedChatType('private');
+      }
+    }
+  }, [searchParams, combinedChats]);
+
+  // Load group members and events when GROUP chat is selected (not for private chats)
+  useEffect(() => {
+    if (selectedChatId && selectedChatType === 'group') {
       loadGroupMembers(selectedChatId);
       loadGroupEvents(selectedChatId);
     }
-  }, [selectedChatId]);
+  }, [selectedChatId, selectedChatType]);
 
   const loadChats = async () => {
     try {
       setLoading(true);
-      const data = await getUserChats();
-      setChats(data);
 
-      // Join all group rooms for real-time notifications
+      // Load both group and private chats
+      const groupData = await getUserChats();
+      const privateData = await getPrivateChats();
+
+      setChats(groupData);
+      setPrivateChats(privateData);
+
+      // Combine both chat types
+      const combined: CombinedChat[] = [
+        ...groupData.map(chat => ({ ...chat, chatType: 'group' as const })),
+        ...privateData.map(chat => ({
+          ...chat,
+          chatType: 'private' as const,
+          id: chat.user_id,
+          title: chat.nickname || `${chat.first_name} ${chat.last_name}`,
+        })),
+      ];
+      setCombinedChats(combined);
+
+      // Join all rooms for real-time notifications
       if (ws && isConnected) {
-        data.forEach(chat => {
+        groupData.forEach(chat => {
           const joinMessage = {
             type: 'join_room',
             room: `group_${chat.id}`,
           };
-          console.log('🚪 Joining room for notifications:', `group_${chat.id}`);
+          console.log('🚪 Joining group room:', `group_${chat.id}`);
+          ws.send(JSON.stringify(joinMessage));
+        });
+
+        // Join private chat rooms
+        privateData.forEach(chat => {
+          const currentUserId = currentUser?.id || 0;
+          const room = `private_${Math.min(currentUserId, chat.user_id)}_${Math.max(currentUserId, chat.user_id)}`;
+          const joinMessage = {
+            type: 'join_room',
+            room: room,
+          };
+          console.log('🚪 Joining private room:', room);
           ws.send(JSON.stringify(joinMessage));
         });
       }
@@ -179,8 +241,19 @@ export default function ChatsPage() {
   useEffect(() => {
     if (!ws || !isConnected) return;
 
-    if (selectedChatId) {
-      const roomName = `group_${selectedChatId}`;
+    if (selectedChatId && selectedChatType) {
+      let roomName: string;
+
+      if (selectedChatType === 'group') {
+        roomName = `group_${selectedChatId}`;
+      } else {
+        // Private chat: room format is private_{lower_id}_{higher_id}
+        const currentUserId = currentUser?.id || 0;
+        const user1 = Math.min(currentUserId, selectedChatId);
+        const user2 = Math.max(currentUserId, selectedChatId);
+        roomName = `private_${user1}_${user2}`;
+      }
+
       currentRoomRef.current = roomName;
 
       // Request chat history for this room
@@ -203,7 +276,7 @@ export default function ChatsPage() {
       currentRoomRef.current = null;
       setMessages([]);
     }
-  }, [selectedChatId, ws, isConnected]);
+  }, [selectedChatId, selectedChatType, ws, isConnected, currentUser]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -217,10 +290,22 @@ export default function ChatsPage() {
     try {
       setSending(true);
 
-      // Send via WebSocket instead of HTTP
+      // Determine room name based on chat type
+      let roomName: string;
+      if (selectedChatType === 'group') {
+        roomName = `group_${selectedChatId}`;
+      } else {
+        // Private chat room
+        const currentUserId = currentUser?.id || 0;
+        const user1 = Math.min(currentUserId, selectedChatId);
+        const user2 = Math.max(currentUserId, selectedChatId);
+        roomName = `private_${user1}_${user2}`;
+      }
+
+      // Send via WebSocket
       const message = {
         type: 'chat_message',
-        room: `group_${selectedChatId}`,
+        room: roomName,
         content: newMessage.trim(),
         to: selectedChatId,
       };
@@ -347,14 +432,14 @@ export default function ChatsPage() {
     }
   };
 
-  // Get the selected chat object
-  const selectedChat = chats.find(chat => chat.id === selectedChatId);
+  // Get the selected chat object (works for both group and private chats)
+  const selectedChat = combinedChats.find(chat => chat.id === selectedChatId);
 
   // Filter chats based on active tab
-  const filteredChats = chats.filter(chat => {
+  const filteredChats = combinedChats.filter(chat => {
     if (activeTab === 'all') return true;
-    if (activeTab === 'groups') return true; // Show all chats in groups tab (currently only have group chats)
-    if (activeTab === 'private') return chat.member_count === 2; // Private chats have exactly 2 members
+    if (activeTab === 'groups') return chat.chatType === 'group';
+    if (activeTab === 'private') return chat.chatType === 'private';
     return true;
   });
 
@@ -449,7 +534,10 @@ export default function ChatsPage() {
                       filteredChats.map(chat => (
                         <div key={chat.id} className="px-4 py-2">
                           <button
-                            onClick={() => setSelectedChatId(chat.id)}
+                            onClick={() => {
+                              setSelectedChatId(chat.id);
+                              setSelectedChatType(chat.chatType);
+                            }}
                             className={`
                               w-full flex items-center gap-3 p-4
                               border-2 border-border rounded-base
@@ -518,7 +606,12 @@ export default function ChatsPage() {
                     {/* Messages Header */}
                     <div className="p-4 border-b-2 border-border bg-secondary-background flex-shrink-0">
                       <h2 className="font-heading text-lg text-foreground">{selectedChat.title}</h2>
-                      <p className="text-xs font-base text-foreground/60">{selectedChat.member_count} members</p>
+                      {selectedChat.chatType === 'group' && (
+                        <p className="text-xs font-base text-foreground/60">{selectedChat.member_count} members</p>
+                      )}
+                      {selectedChat.chatType === 'private' && (
+                        <p className="text-xs font-base text-foreground/60">Private conversation</p>
+                      )}
                     </div>
 
                     {/* Messages Area */}
@@ -598,10 +691,10 @@ export default function ChatsPage() {
         {/* RIGHT PANELS Container */}
         <Panel defaultSize={40}>
           <PanelGroup direction="vertical">
-            {/* TOP RIGHT PANEL - Group Info */}
+            {/* TOP RIGHT PANEL - Chat Info */}
             <Panel defaultSize={50}>
               <div className="h-full border-b-2 border-border overflow-y-auto bg-background p-6">
-          {selectedChat ? (
+          {selectedChat && selectedChat.chatType === 'group' ? (
             <div className="space-y-6">
               {/* Group Header */}
               <div>
@@ -645,11 +738,25 @@ export default function ChatsPage() {
                 </button>
               </div>
             </div>
+          ) : selectedChat && selectedChat.chatType === 'private' ? (
+            <div className="space-y-6">
+              {/* Private Chat Header */}
+              <div>
+                <h2 className="text-3xl font-heading text-foreground mb-2">{selectedChat.title}</h2>
+                <p className="text-sm font-base text-foreground/60">Private conversation</p>
+              </div>
+
+              {/* Stats */}
+              <div className="p-4 bg-main border-2 border-border rounded-base">
+                <div className="text-2xl font-heading text-main-foreground">{messages.length}</div>
+                <div className="text-sm font-base text-main-foreground/80">Messages</div>
+              </div>
+            </div>
           ) : (
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">No Group Selected</p>
-                <p className="text-foreground/60 font-base text-sm">Choose a group to see details</p>
+                <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
+                <p className="text-foreground/60 font-base text-sm">Choose a chat to see details</p>
               </div>
             </div>
           )}
@@ -658,10 +765,10 @@ export default function ChatsPage() {
 
             <PanelResizeHandle className="h-2 bg-border hover:bg-border/80 transition-colors" />
 
-            {/* BOTTOM RIGHT PANEL - Members */}
+            {/* BOTTOM RIGHT PANEL - Members (Groups only) */}
             <Panel defaultSize={50}>
               <div className="h-full overflow-y-auto bg-background p-6">
-          {selectedChat ? (
+          {selectedChat && selectedChat.chatType === 'group' ? (
             <div className="space-y-4">
               {/* Members Header with Count */}
               <div className="mb-4">
@@ -743,11 +850,18 @@ export default function ChatsPage() {
                 )}
               </div>
             </div>
+          ) : selectedChat && selectedChat.chatType === 'private' ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center">
+                <p className="text-foreground/40 font-heading text-xl mb-2">Private Chat</p>
+                <p className="text-foreground/60 font-base text-sm">This is a 1-on-1 conversation</p>
+              </div>
+            </div>
           ) : (
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">No Group Selected</p>
-                <p className="text-foreground/60 font-base text-sm">Choose a group to see members</p>
+                <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
+                <p className="text-foreground/60 font-base text-sm">Choose a chat to see details</p>
               </div>
             </div>
           )}

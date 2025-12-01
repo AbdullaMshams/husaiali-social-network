@@ -50,6 +50,37 @@ export interface GroupMembersResponse {
   members: GroupMember[];
 }
 
+export interface PrivateChat {
+  user_id: number;
+  first_name: string;
+  last_name: string;
+  nickname: string;
+  avatar_path: string;
+  last_message: string;
+  last_message_time: string;
+  last_sender_id: number;
+  unread_count: number;
+}
+
+export interface PrivateChatsResponse {
+  success: boolean;
+  private_chats: PrivateChat[];
+}
+
+export interface PrivateMessage {
+  id: number;
+  sender_id: number;
+  receiver_id: number;
+  content: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PrivateMessagesResponse {
+  success: boolean;
+  messages: PrivateMessage[];
+}
+
 // Helper for requests with session cookies
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const response = await fetch(url, {
@@ -99,4 +130,32 @@ export async function getGroupMembers(groupId: number): Promise<GroupMember[]> {
     `${API_BASE}/groups/${groupId}/members`
   );
   return data.members || [];
+}
+
+// Get user's private chats
+export async function getPrivateChats(): Promise<PrivateChat[]> {
+  const data: PrivateChatsResponse = await fetchWithAuth(`${API_BASE}/chats/private`);
+  return data.private_chats || [];
+}
+
+// Get private messages with a specific user
+export async function getPrivateMessages(userId: number): Promise<PrivateMessage[]> {
+  const data: PrivateMessagesResponse = await fetchWithAuth(
+    `${API_BASE}/private-messages/${userId}`
+  );
+  return data.messages || [];
+}
+
+// Send a private message to a user
+export async function sendPrivateMessage(
+  userId: number,
+  content: string
+): Promise<{ success: boolean; message: PrivateMessage }> {
+  return await fetchWithAuth(`${API_BASE}/private-messages/${userId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ content }),
+  });
 }

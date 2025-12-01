@@ -81,6 +81,9 @@ func main() {
 		case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
 			// POST /api/follows/12/respond - Accept/decline follow request
 			controllers.RespondToFollowHandler(dbConn)(w, r)
+		case len(parts) == 2 && parts[1] == "mutual" && (r.Method == http.MethodGet || r.Method == http.MethodOptions):
+			// GET /api/follows/12/mutual - Check if users are mutual followers
+			controllers.HandleCheckMutualFollow(db.DB)(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -263,6 +266,18 @@ func main() {
 	router.HandleFunc("/api/groups/invitations/decline", controllers.HandleDeclineInvitation(db.DB))
 
 	router.HandleFunc("/api/chats", controllers.HandleGetUserChats(db.DB))
+
+	// Private message routes
+	router.HandleFunc("/api/chats/private", controllers.HandleGetPrivateChats(db.DB))
+	router.HandleFunc("/api/private-messages/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodOptions {
+			controllers.HandleGetPrivateMessages(db.DB)(w, r)
+		} else if r.Method == http.MethodPost {
+			controllers.HandleSendPrivateMessage(db.DB)(w, r)
+		} else {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		}
+	})
 
 	// Catch-all for group nested routes - handle /api/groups/:id/messages, /api/groups/:id/members, and /api/groups/:id/events
 	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {

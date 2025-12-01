@@ -233,7 +233,6 @@ func LeaveRoom(userID int, room string) {
 func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
 	var messageID int64
 	var timestamp string
-	var err error
 
 	// Determine message type based on room name
 	if strings.HasPrefix(msg.Room, "group_") {
@@ -254,22 +253,40 @@ func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
 		log.Printf("✅ Saved group message to group %d", groupID)
 
 	} else if strings.HasPrefix(msg.Room, "private_") {
-		// Private message: extract receiver ID from room name like "private_1_2"
-		receiverID := msg.To
-		if receiverID == 0 {
-			receiverID = 2 // Default for testing
+		// Private message: extract user IDs from room name like "private_1_2"
+		var user1, user2 int
+		_, err := fmt.Sscanf(msg.Room, "private_%d_%d", &user1, &user2)
+		if err != nil {
+			log.Printf("❌ Error parsing user IDs from room '%s': %v", msg.Room, err)
+			return
 		}
 
-		// Save to private_messages table
-		err = models.SaveMessage(db, senderID, receiverID, msg.Content)
+		// Determine receiver ID (the other user in the room)
+		receiverID := user2
+		if senderID == user2 {
+			receiverID = user1
+		}
+
+		// Verify mutual follow before saving
+		isMutual, err := models.CheckMutualFollow(db, senderID, receiverID)
+		if err != nil {
+			log.Printf("❌ Error checking mutual follow: %v", err)
+			return
+		}
+		if !isMutual {
+			log.Printf("❌ Users %d and %d are not mutual followers", senderID, receiverID)
+			return
+		}
+
+		// Save to private_messages table using new model function
+		privateMsg, err := models.CreatePrivateMessage(db, senderID, receiverID, msg.Content)
 		if err != nil {
 			log.Printf("❌ Error saving private message: %v", err)
 			return
 		}
-		// For private messages, create a simple ID and timestamp
-		messageID = int64(senderID*1000 + receiverID) // Simple ID generation
-		timestamp = time.Now().Format("2006-01-02 15:04:05")
-		log.Printf("✅ Saved private message from user %d to user %d", senderID, receiverID)
+		messageID = int64(privateMsg.ID)
+		timestamp = privateMsg.CreatedAt.Format("2006-01-02 15:04:05")
+		log.Printf("✅ Saved private message from user %d to user %d (ID: %d)", senderID, receiverID, privateMsg.ID)
 
 	} else {
 		log.Printf("❌ Unknown room type: %s", msg.Room)
@@ -332,16 +349,36 @@ func sendChatHistory(db *sql.DB, conn *websocket.Conn, room string, userID int) 
 		}
 	} else if strings.HasPrefix(room, "private_") {
 		// Parse private room name like "private_1_2" to get both user IDs
-		// For now, assume it's private chat with user 2 (you can implement proper parsing later)
-		otherUserID := 2
-		if userID == 2 {
-			otherUserID = 1
+		var user1, user2 int
+		_, err := fmt.Sscanf(room, "private_%d_%d", &user1, &user2)
+		if err != nil {
+			log.Printf("❌ Failed to parse user IDs from room '%s': %v", room, err)
+			return
 		}
 
-		messages, err = models.GetPrivateChatHistory(db, userID, otherUserID, 20)
+		// Determine the other user ID
+		otherUserID := user2
+		if userID == user2 {
+			otherUserID = user1
+		}
+
+		// Get private messages using new model function
+		privateMessages, err := models.GetPrivateMessages(db, userID, otherUserID, 20)
 		if err != nil {
 			log.Printf("❌ Failed to fetch private chat history: %v", err)
 			return
+		}
+
+		// Convert PrivateMessage to Message format
+		messages = make([]models.Message, len(privateMessages))
+		for i, pm := range privateMessages {
+			messages[i] = models.Message{
+				MessageID: pm.ID,
+				From:      pm.SenderID,
+				To:        pm.ReceiverID,
+				Content:   pm.Content,
+				Timestamp: pm.CreatedAt.Format("2006-01-02 15:04:05"),
+			}
 		}
 	} else {
 		log.Printf("⚠️ Unknown room type: %s", room)
