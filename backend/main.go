@@ -56,16 +56,83 @@ func main() {
 	router.HandleFunc("/api/logout", authHandler.LogoutHandler)
 	router.HandleFunc("/api/session", authHandler.GetSessionUser)
 
-	// Other/Placeholder Routes
-	// router.HandleFunc("/", handleHome)
-	// ❌ REMOVED: These duplicate routes bypass CORS - use the ones registered below at lines 151+
+	// ========================================================================
+	// PROFILE ROUTE (NEW - was missing!)
+	// ========================================================================
+	router.HandleFunc("/api/users/profile/", controllers.GetUserProfileHandler(dbConn))
+	// instead of /api/users/{id}/privacy/
+	// main.go
+	router.HandleFunc("/api/users/privacy", controllers.TogglePrivacyHandler(dbConn))
 
+	// ========================================================================
+	// FOLLOW SYSTEM ROUTES
+	// ========================================================================
+	router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+
+		switch {
+		case len(parts) == 1 && r.Method == http.MethodPost:
+			// POST /api/follows/12 - Follow user
+			controllers.FollowUserHandler(dbConn)(w, r)
+		case len(parts) == 1 && r.Method == http.MethodDelete:
+			// DELETE /api/follows/12 - Unfollow user
+			controllers.UnfollowHandler(dbConn)(w, r)
+		case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
+			// POST /api/follows/12/respond - Accept/decline follow request
+			controllers.RespondToFollowHandler(dbConn)(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+
+	// ========================================================================
+	// USER ROUTES (CONSOLIDATED - Fixed duplicate handler issue)
+	// ========================================================================
+	router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/api/users/")
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+
+		// Log for debugging
+		log.Printf("User route hit: %s (parts: %v)", r.URL.Path, parts)
+
+		switch {
+		// GET /api/users/12/followers
+		case len(parts) == 2 && parts[1] == "followers" && r.Method == http.MethodGet:
+			controllers.ListFollowersHandler(dbConn)(w, r)
+
+		// GET /api/users/12/following
+		case len(parts) == 2 && parts[1] == "following" && r.Method == http.MethodGet:
+			controllers.ListFollowingHandler(dbConn)(w, r)
+
+		// GET /api/users/12/posts
+		case len(parts) == 2 && parts[1] == "posts" && r.Method == http.MethodGet:
+			controllers.HandleGetUserPosts(w, r)
+
+		// GET /api/users/12/pending
+		case len(parts) == 2 && parts[1] == "pending" && r.Method == http.MethodGet:
+			controllers.ListPendingRequestsHandler(dbConn)(w, r)
+
+		// GET /api/users (list all users)
+		case len(parts) == 1 && parts[0] == "" && r.Method == http.MethodGet:
+			authHandler.HandleGetUsers(w, r)
+
+		// Fallback
+		default:
+			log.Printf("User route not matched: %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+
+	// ========================================================================
+	// CORS CONFIGURATION
+	// ========================================================================
 	c := cors.New(cors.Options{
 
 		AllowedOrigins: []string{"http://localhost:3000"},
 
 		// 🔑 Allow all methods (GET, POST, etc.)
-		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 
 		// 🔑 CRITICAL: Allow necessary headers, especially Content-Type and Authorization
 		AllowedHeaders: []string{"Content-Type", "Authorization"},
@@ -118,25 +185,25 @@ func main() {
 	})
 
 	// User routes - Combined handler for /api/users/* paths
-	router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimPrefix(r.URL.Path, "/api/users/")
-		parts := strings.Split(strings.Trim(path, "/"), "/")
+	// router.HandleFunc("/api/users/", func(w http.ResponseWriter, r *http.Request) {
+	// 	path := strings.TrimPrefix(r.URL.Path, "/api/users/")
+	// 	parts := strings.Split(strings.Trim(path, "/"), "/")
 
-		switch {
-		case len(parts) == 2 && parts[1] == "posts":
-			// /api/users/:id/posts
-			controllers.HandleGetUserPosts(w, r)
-		case len(parts) == 2 && parts[1] == "followers":
-			// /api/users/:id/followers
-			controllers.ListFollowersHandler(dbConn)(w, r)
-		case len(parts) == 2 && parts[1] == "following":
-			// /api/users/:id/following
-			controllers.ListFollowingHandler(dbConn)(w, r)
-		default:
-			// Default: GET /api/users - Get all users
-			authHandler.HandleGetUsers(w, r)
-		}
-	})
+	// 	switch {
+	// 	case len(parts) == 2 && parts[1] == "posts":
+	// 		// /api/users/:id/posts
+	// 		controllers.HandleGetUserPosts(w, r)
+	// 	case len(parts) == 2 && parts[1] == "followers":
+	// 		// /api/users/:id/followers
+	// 		controllers.ListFollowersHandler(dbConn)(w, r)
+	// 	case len(parts) == 2 && parts[1] == "following":
+	// 		// /api/users/:id/following
+	// 		controllers.ListFollowingHandler(dbConn)(w, r)
+	// 	default:
+	// 		// Default: GET /api/users - Get all users
+	// 		authHandler.HandleGetUsers(w, r)
+	// 	}
+	// })
 
 	// Reverse proxy to Next.js dev server so frontend is reachable via this backend port
 	// Only proxy specific frontend paths to avoid conflicting with backend APIs.
@@ -159,21 +226,21 @@ func main() {
 
 
 	// Use specific handlers
-router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
-    path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
-    parts := strings.Split(strings.Trim(path, "/"), "/")
+// router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
+//     path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
+//     parts := strings.Split(strings.Trim(path, "/"), "/")
 
-    switch {
-    case len(parts) == 1 && r.Method == http.MethodPost:
-        controllers.FollowUserHandler(dbConn)(w, r)
-    case len(parts) == 1 && r.Method == http.MethodDelete:
-        controllers.UnfollowHandler(dbConn)(w, r)
-    case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
-        controllers.RespondToFollowHandler(dbConn)(w, r)
-    default:
-        http.NotFound(w, r)
-    }
-})
+//     switch {
+//     case len(parts) == 1 && r.Method == http.MethodPost:
+//         controllers.FollowUserHandler(dbConn)(w, r)
+//     case len(parts) == 1 && r.Method == http.MethodDelete:
+//         controllers.UnfollowHandler(dbConn)(w, r)
+//     case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
+//         controllers.RespondToFollowHandler(dbConn)(w, r)
+//     default:
+//         http.NotFound(w, r)
+//     }
+// })
 
 
 	// Group routes

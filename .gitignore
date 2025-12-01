@@ -56,5 +56,8 @@ node_modules/
 # Coverage reports
 coverage/
 *.cover
-*.prof*.db-shm
+*.prof
+
+# SQLite temp files
+*.db-shm
 *.db-wal

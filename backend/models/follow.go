@@ -101,12 +101,17 @@ func GetFollowing(db *sql.DB, userID int) ([]User, error) {
 }
 
 func GetFollowers(db *sql.DB, userID int) ([]User, error) {
-	rows, err := db.Query(`
-		SELECT u.id, u.nickname, u.email, u.is_public
+	query := `
+		SELECT 
+			u.id, u.email, u.password_hash, u.first_name, u.last_name, 
+			u.date_of_birth, u.nickname, u.about_me, u.avatar, u.is_public, u.created_at
 		FROM follows f
 		JOIN users u ON f.follower_id = u.id
-		WHERE f.followed_id = ? AND f.status = 'accepted'
-	`, userID)
+		WHERE f.followee_id = ? AND f.status = 'accepted'
+		ORDER BY f.created_at DESC
+	`
+
+	rows, err := db.Query(query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +120,85 @@ func GetFollowers(db *sql.DB, userID int) ([]User, error) {
 	var users []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.Nickname, &u.Email, &u.IsPublic); err != nil {
+		var nickname sql.NullString
+		var aboutMe sql.NullString
+		var avatarPath sql.NullString
+		var isPublicInt int
+
+		err := rows.Scan(
+			&u.ID, &u.Email, &u.PasswordHash, &u.FirstName, &u.LastName,
+			&u.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+			&isPublicInt, &u.CreatedAt,
+		)
+		if err != nil {
 			return nil, err
 		}
+
+		// Map nullable fields
+		if nickname.Valid {
+			u.Nickname = &nickname.String
+		}
+		if aboutMe.Valid {
+			u.AboutMe = &aboutMe.String
+		}
+		if avatarPath.Valid {
+			u.AvatarPath = &avatarPath.String
+		}
+		u.IsPublic = isPublicInt == 1
+
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+
+// GetPendingRequests returns list of users who sent pending follow requests to the given user
+func GetPendingRequests(db *sql.DB, userID int) ([]User, error) {
+	query := `
+		SELECT 
+			u.id, u.email, u.password_hash, u.first_name, u.last_name, 
+			u.date_of_birth, u.nickname, u.about_me, u.avatar, u.is_public, u.created_at
+		FROM follows f
+		JOIN users u ON f.follower_id = u.id
+		WHERE f.followee_id = ? AND f.status = 'pending'
+		ORDER BY f.created_at DESC
+	`
+
+	rows, err := db.Query(query, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []User
+	for rows.Next() {
+		var u User
+		var nickname sql.NullString
+		var aboutMe sql.NullString
+		var avatarPath sql.NullString
+		var isPublicInt int
+
+		err := rows.Scan(
+			&u.ID, &u.Email, &u.PasswordHash, &u.FirstName, &u.LastName,
+			&u.DateOfBirth, &nickname, &aboutMe, &avatarPath,
+			&isPublicInt, &u.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		// Map nullable fields
+		if nickname.Valid {
+			u.Nickname = &nickname.String
+		}
+		if aboutMe.Valid {
+			u.AboutMe = &aboutMe.String
+		}
+		if avatarPath.Valid {
+			u.AvatarPath = &avatarPath.String
+		}
+		u.IsPublic = isPublicInt == 1
+
 		users = append(users, u)
 	}
 	return users, rows.Err()

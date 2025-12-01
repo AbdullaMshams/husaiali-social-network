@@ -3,73 +3,140 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
-export default function ProfilePage() {
+type ProfileResponse = {
+  profile: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    nickname?: string | null;
+    aboutMe?: string | null;
+    avatarPath?: string | null;
+    isPublic: boolean;
+    followersCount: number;
+    followingCount: number;
+    postsCount: number;
+  };
+  context: {
+    isOwner: boolean;
+    followStatus: "none" | "pending" | "accepted" | "declined";
+    canView: boolean;
+  };
+};
 
+const API_BASE = "http://localhost:8082";
+
+export default function ProfilePage() {
   const params = useParams();
   const id = params.id;
 
-  const [visitedUser, setVisitedUser] = useState(null);
-  const [loggedInUser, setLoggedInUser] = useState(null);
-  const [isOwner, setIsOwner] = useState(false);
+  const [data, setData] = useState<ProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  async function followUser() {
+  const res = await fetch(`${API_BASE}/api/follows/${profile.id}`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (res.ok) {
+    const result = await res.json();
+    setData((prev) =>
+      prev ? { ...prev, context: { ...prev.context, followStatus: result.status } } : prev
+    );
+  }
+}
+
+async function unfollowUser() {
+  const res = await fetch(`${API_BASE}/api/follows/${profile.id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (res.ok) {
+    setData((prev) =>
+      prev ? { ...prev, context: { ...prev.context, followStatus: "none" } } : prev
+    );
+  }
+}
+
 
   useEffect(() => {
     async function fetchData() {
-      const res1 = await fetch(`http://localhost:8082/api/user/${id}`);
-      const res2 = await fetch(`http://localhost:8082/auth/profile`, {
+      const res = await fetch(`${API_BASE}/api/users/profile/${id}`, {
         credentials: "include",
       });
-
-      const visited = await res1.json();
-      const logged = await res2.json();
-
-      setVisitedUser(visited);
-      setLoggedInUser(logged);
-
-      if (logged.id === visited.id) setIsOwner(true);
+      const profileData = await res.json();
+      setData(profileData);
+      setLoading(false);
     }
-
     if (id) fetchData();
   }, [id]);
 
-  if (!visitedUser) return <div>Loading...</div>;
+  if (loading) return <div>Loading...</div>;
+  if (!data) return <div>No profile found</div>;
 
-return (
-  <div className="max-w-2xl mx-auto p-4">
-    {/* Profile Header */}
-    <div className="flex items-center gap-4 mb-6">
-      {/* Profile image */}
-      <div className="w-24 h-24 bg-gray-200 rounded-full" />
+  const { profile, context } = data;
 
-      {/* Profile main info */}
-      <div>
-        <h2 className="text-xl font-bold">{visitedUser.username}</h2>
-        <p className="text-sm text-gray-600">{visitedUser.bio}</p>
-
-        {/* Followers / Following */}
-        <div className="flex gap-4 mt-2">
-          <span>{visitedUser.followersCount} Followers</span>
-          <span>{visitedUser.followingCount} Following</span>
+  return (
+    <div className="max-w-2xl mx-auto p-4">
+      {/* Profile Header */}
+      <div className="flex items-center gap-4 mb-6">
+        <div className="w-24 h-24 bg-gray-200 rounded-full" />
+        <div>
+          <h2 className="text-xl font-bold">
+            {profile.nickname ?? `${profile.firstName} ${profile.lastName}`}
+          </h2>
+          {profile.aboutMe && (
+            <p className="text-sm text-gray-600">{profile.aboutMe}</p>
+          )}
+          <div className="flex gap-4 mt-2">
+            <span>{profile.followersCount} Followers</span>
+            <span>{profile.followingCount} Following</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    {/* Buttons section */}
-    <div className="mb-4">
-      {/* Here we will add: Follow / Unfollow buttons or Private toggle */}
-      {isOwner ? (
-        <div>
-          <button className="px-4 py-2 bg-blue-500 text-white rounded">
-            Toggle Private
-          </button>
-        </div>
-      ):(
-        <div>
-              {/* follow/unfollow/request button will go here */}
-        </div>
+      {/* Buttons section */}
+     <div className="mb-4">
+  {context.isOwner ? (
+    <button className="px-4 py-2 bg-blue-500 text-white rounded">
+      Toggle Private
+    </button>
+  ) : (
+    <div>
+      {context.followStatus === "none" && (
+        <button
+          onClick={followUser}
+          className="px-4 py-2 bg-blue-500 text-white rounded"
+        >
+          Follow
+        </button>
+      )}
+      {context.followStatus === "pending" && (
+        <button
+          disabled
+          className="px-4 py-2 bg-yellow-500 text-white rounded"
+        >
+          Request Sent
+        </button>
+      )}
+      {context.followStatus === "accepted" && (
+        <button
+          onClick={unfollowUser}
+          className="px-4 py-2 bg-gray-500 text-white rounded"
+        >
+          Unfollow
+        </button>
       )}
     </div>
+  )}
+</div>
 
-    {/* More content will come later */}
-  </div>
-);
+
+      {/* Posts */}
+      {context.canView ? (
+        <div>Posts will be shown here…</div>
+      ) : (
+        <div className="text-gray-500">This profile is private.</div>
+      )}
+    </div>
+  );
 }
