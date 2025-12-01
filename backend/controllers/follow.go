@@ -290,3 +290,51 @@ func ListFollowingHandler(db *sql.DB) http.HandlerFunc {
 		json.NewEncoder(w).Encode(users)
 	}
 }
+
+// ListPendingRequestsHandler: GET /api/users/{id}/pending
+func ListPendingRequestsHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		currentUserId, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		// Extract the target user ID from URL
+		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) < 4 {
+			http.Error(w, "Invalid URL", http.StatusBadRequest)
+			return
+		}
+
+		targetUserId, err := strconv.Atoi(parts[len(parts)-2])
+		if err != nil {
+			http.Error(w, "Invalid user ID", http.StatusBadRequest)
+			return
+		}
+
+		// Only allow users to see their own pending requests
+		if currentUserId != targetUserId {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+
+		users, err := models.GetPendingRequests(db, targetUserId)
+		if err != nil {
+			log.Printf("ListPendingRequestsHandler: failed to get pending requests for user %d: %v", targetUserId, err)
+			http.Error(w, "Failed to fetch pending requests", http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if users == nil {
+			users = []models.User{}
+		}
+		json.NewEncoder(w).Encode(users)
+	}
+}

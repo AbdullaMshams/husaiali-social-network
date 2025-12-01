@@ -77,8 +77,8 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{"message": "Registration successful."})
 
 }
@@ -141,6 +141,7 @@ func (h *AuthHandler) GetSessionUser(w http.ResponseWriter, r *http.Request) {
 	sessionId, err := session.GetSessionIDFromRequest(r)
 	if err != nil {
 		http.Error(w, "Not authenticated", http.StatusUnauthorized)
+		return
 	}
 
 	sess, err := models.GetSessionByUUID(h.DB, sessionId)

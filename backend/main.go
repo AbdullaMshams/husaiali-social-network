@@ -62,6 +62,9 @@ func main() {
 	// PROFILE ROUTE (NEW - was missing!)
 	// ========================================================================
 	router.HandleFunc("/api/users/profile/", controllers.GetUserProfileHandler(dbConn))
+	// instead of /api/users/{id}/privacy/
+	// main.go
+	router.HandleFunc("/api/users/privacy", controllers.TogglePrivacyHandler(dbConn))
 
 	// ========================================================================
 	// FOLLOW SYSTEM ROUTES
@@ -108,6 +111,10 @@ func main() {
 		case len(parts) == 2 && parts[1] == "posts" && r.Method == http.MethodGet:
 			controllers.HandleGetUserPosts(w, r)
 
+		// GET /api/users/12/pending
+		case len(parts) == 2 && parts[1] == "pending" && r.Method == http.MethodGet:
+			controllers.ListPendingRequestsHandler(dbConn)(w, r)
+
 		// GET /api/users (list all users)
 		case len(parts) == 1 && parts[0] == "" && r.Method == http.MethodGet:
 			authHandler.HandleGetUsers(w, r)
@@ -126,7 +133,7 @@ func main() {
 		AllowedOrigins: []string{"http://localhost:3000"},
 
 		// 🔑 Allow all methods (GET, POST, etc.)
-		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 
 		// 🔑 CRITICAL: Allow necessary headers, especially Content-Type and Authorization
 		AllowedHeaders: []string{"Content-Type", "Authorization"},
