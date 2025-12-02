@@ -2,7 +2,9 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"log"
 )
 
 // Request struct represents a user's join request to a group
@@ -25,6 +27,40 @@ INSERT INTO group_requests (group_id, user_id, status, created_at)
 	if err != nil {
 
 		return fmt.Errorf("failed to create join request: %v", err)
+	}
+
+	// After creating the join request, insert a notification for the group owner
+	// so they can see and respond to the request later.
+	var ownerID int
+	var groupTitle string
+	err = db.QueryRow(`SELECT owner_id, title FROM groups WHERE id = ?`, groupID).Scan(&ownerID, &groupTitle)
+	if err != nil {
+		// not critical for join request creation; just log and return success
+		log.Printf("⚠️ could not fetch group info for notification: %v", err)
+		return nil
+	}
+
+	// Fetch requester info for payload
+	requester, rerr := GetUserByID(db, userID)
+	if rerr != nil {
+		log.Printf("⚠️ could not fetch requester info for notification: %v", rerr)
+		return nil
+	}
+
+	payload := map[string]interface{}{
+		"requester_id":   userID,
+		"requester_name": requester.FirstName + " " + requester.LastName,
+		"group_id":       groupID,
+		"group_name":     groupTitle,
+	}
+	if requester.AvatarPath.Valid {
+		payload["requester_avatar"] = requester.AvatarPath.String
+	}
+	payloadBytes, _ := json.Marshal(payload)
+
+	if _, nerr := db.Exec(`INSERT INTO notifications (user_id, actor_id, type, payload) VALUES (?, ?, ?, ?)`, ownerID, userID, "group_join_request", string(payloadBytes)); nerr != nil {
+		log.Printf("❌ failed to insert notification for group join request: %v", nerr)
+		// don't fail the join request because of notification insert
 	}
 	return nil
 }
