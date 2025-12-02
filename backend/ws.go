@@ -4,8 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"social-network-backend/backend/pkg/db/session"
 	"log"
-	"math/rand"
 	"net/http"
 	"social-network-backend/backend/models"
 	"strings"
@@ -66,26 +66,39 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 	defer conn.Close()
 
-	// Use real database user IDs (1-4 for Alice, Bob, Carol, David)
-	dummyUserID := (rand.Intn(4)) + 1 // Will assign ID 1, 2, 3, or 4
+	// Determine the connecting user's ID.
+	// Prefer the session cookie (secure/authenticated). If not provided, fall back
+	// to a `?user_id=` query param used for deterministic testing or a random dummy id for dev.
+	selfID := 0
+	// Try reading session cookie first
+	if sessionUUID, serr := session.GetSessionIDFromRequest(r); serr == nil {
+		if sess, serr := models.GetSessionByUUID(db, sessionUUID); serr == nil {
+			selfID = sess.UserID
+		} else {
+			log.Printf("Session cookie present but failed DB lookup: %v", serr)
+		}
+	}
+	if selfID == 0 {
+		log.Printf("No user_id provided!")
+	}
 
 	// Get user info from database (passed as parameter)
-	user, err := models.GetUserByID(db, dummyUserID)
+	user, err := models.GetUserByID(db, selfID)
 	if err != nil {
-		log.Printf("User ID %d connected (user data not found: %v)", dummyUserID, err)
+		log.Printf("User ID %d connected (user data not found: %v)", selfID, err)
 	} else {
-		log.Printf("User %s %s (ID: %d) connected via WebSocket", user.FirstName, user.LastName, dummyUserID)
+		log.Printf("User %s %s (ID: %d) connected via WebSocket", user.FirstName, user.LastName, selfID)
 	}
 
 	// 2. Add client to map FIRST
 	ClientsMutex.Lock()
-	Clients[dummyUserID] = conn
+	Clients[selfID] = conn
 	ClientsMutex.Unlock()
 
 	// 3. Always remove client when connection closes
 	defer func() {
 		ClientsMutex.Lock()
-		delete(Clients, dummyUserID)
+		delete(Clients, selfID)
 		ClientsMutex.Unlock()
 	}()
 
@@ -104,7 +117,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	ClientsMutex.Lock()
 
 	for userID, client := range Clients {
-		if userID == dummyUserID { // Don't send to self
+		if userID == selfID { // Don't send to self
 			continue
 		}
 		_ = client.WriteMessage(websocket.TextMessage, jsonData)
@@ -114,17 +127,17 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	//5. READ LOOP
 	for {
-		log.Printf("📖 User %d waiting for next message...", dummyUserID)
+	log.Printf("📖 User %d waiting for next message...", selfID)
 		_, msgBytes, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("Unexpected close error: %v", err)
 			} else {
-				log.Printf("WebSocket read error for user %d: %v", dummyUserID, err)
+				log.Printf("WebSocket read error for user %d: %v", selfID, err)
 			}
 			break
 		}
-		log.Printf("📖 User %d received %d bytes", dummyUserID, len(msgBytes))
+	log.Printf("📖 User %d received %d bytes", selfID, len(msgBytes))
 
 		var IncomingMessage IncomingMessage
 		if err := json.Unmarshal(msgBytes, &IncomingMessage); err != nil {
@@ -133,7 +146,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			continue
 		}
 
-		log.Printf("📨 Received message type: %s from user %d", IncomingMessage.Type, dummyUserID)
+	log.Printf("📨 Received message type: %s from user %d", IncomingMessage.Type, selfID)
 
 		//MESSAGES TYPES FOR TESTING
 		switch IncomingMessage.Type {
@@ -141,7 +154,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			// For now, let's just echo the message back to test
 			response := OutgoingMessage{
 				Type:      "message",
-				From:      dummyUserID,
+				From:      selfID,
 				To:        IncomingMessage.To,
 				Content:   IncomingMessage.Content,
 				TimeStamp: time.Now().Format("2006-01-02 15:04:05"),
@@ -157,19 +170,19 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			ClientsMutex.Unlock()
 
 		case "typing":
-			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", dummyUserID, IncomingMessage.Room, IncomingMessage.IsTyping)
+			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", selfID, IncomingMessage.Room, IncomingMessage.IsTyping)
 			ClientsMutex.Lock()
 			if members, ok := Rooms[IncomingMessage.Room]; ok {
 				log.Printf("🏠 Room %s has %d members for typing indicator", IncomingMessage.Room, len(members))
 				for memberID := range members {
-					if memberID == dummyUserID {
+					if memberID == selfID {
 						continue
 					}
 
 					if conn, ok := Clients[memberID]; ok {
 						outgoing := OutgoingMessage{
 							Type:     "typing_indicator",
-							From:     dummyUserID,
+							From:     selfID,
 							Room:     IncomingMessage.Room,
 							IsTyping: IncomingMessage.IsTyping,
 						}
@@ -186,26 +199,26 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			}
 			ClientsMutex.Unlock()
 		case "join_room":
-			ClientsMutex.Lock()
-			JoinRoom(dummyUserID, IncomingMessage.Room)
-			ClientsMutex.Unlock()
+		ClientsMutex.Lock()
+		JoinRoom(selfID, IncomingMessage.Room)
+		ClientsMutex.Unlock()
 
 			// Send chat history from database when joining room
-			if conn, ok := Clients[dummyUserID]; ok {
-				sendChatHistory(db, conn, IncomingMessage.Room, dummyUserID)
+			if conn, ok := Clients[selfID]; ok {
+				sendChatHistory(db, conn, IncomingMessage.Room, selfID)
 			}
 
 		case "leave_room":
-			ClientsMutex.Lock()
-			LeaveRoom(dummyUserID, IncomingMessage.Room)
-			ClientsMutex.Unlock()
+		ClientsMutex.Lock()
+		LeaveRoom(selfID, IncomingMessage.Room)
+		ClientsMutex.Unlock()
 
 		case "chat_message":
-			processMessage(db, dummyUserID, IncomingMessage)
+		processMessage(db, selfID, IncomingMessage)
 
 		case "follow_request":
 			// Send follow request notification to target user
-			HandleFollowRequest(dummyUserID, IncomingMessage.To, db)
+			HandleFollowRequest(selfID, IncomingMessage.To, db)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)

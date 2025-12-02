@@ -56,6 +56,10 @@ func main() {
 	router.HandleFunc("/api/logout", authHandler.LogoutHandler)
 	router.HandleFunc("/api/session", authHandler.GetSessionUser)
 
+	// Notifications
+	router.HandleFunc("/api/notifications", controllers.HandleGetNotifications(db.DB))
+	router.HandleFunc("/api/notifications/mark-read", controllers.HandleMarkNotificationsRead(db.DB))
+
 	// Other/Placeholder Routes
 	// router.HandleFunc("/", handleHome)
 	// ❌ REMOVED: These duplicate routes bypass CORS - use the ones registered below at lines 151+

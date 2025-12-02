@@ -3,6 +3,7 @@ package models
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 )
 
@@ -25,13 +26,14 @@ func RemoveFollow(db *sql.DB, followerID, followedID int) error {
 }
 
 func FollowUser(db *sql.DB, followerID, followedID int) error {
+    fmt.Println("kdjaslfjasljdfihuhewrruf ============")
     var isPublic int
     err := db.QueryRow(`SELECT is_public FROM users WHERE id = ?`, followedID).Scan(&isPublic)
     if err != nil {
         return err
     }
 
-    if isPublic == 1 {
+    if isPublic == 0 {
         // Directly follow
         _, err := db.Exec(`INSERT OR IGNORE INTO follows (follower_id, followed_id) VALUES (?, ?)`, followerID, followedID)
         return err
@@ -59,12 +61,12 @@ func FollowUser(db *sql.DB, followerID, followedID int) error {
         payload["follower_avatar"] = follower.AvatarPath.String
     }
     payloadBytes, _ := json.Marshal(payload)
-
+    println("NOW GOING TO INSERT!!!!!")
     if _, nerr := db.Exec(`INSERT INTO notifications (user_id, actor_id, type, payload) VALUES (?, ?, ?, ?)`, followedID, followerID, "follow_request", string(payloadBytes)); nerr != nil {
         log.Printf("❌ failed to insert notification for follow request: %v", nerr)
         // don't fail the follow creation because of notification insert
     }
-
+    println(followedID, followerID)
     return nil
 }
 
