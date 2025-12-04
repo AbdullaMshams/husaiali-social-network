@@ -4,9 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getUserChats, getGroupMembers, getPrivateChats, type ChatGroup, type Message, type GroupMember, type PrivateChat } from '@/services/chatService';
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
-import { getMutualFollowers, inviteToGroup, type User } from '@/services/groupService';
+import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, type User, type JoinRequest } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 
@@ -52,6 +52,11 @@ export default function ChatsPage() {
 
   // Tabs state
   const [activeTab, setActiveTab] = useState<'all' | 'groups' | 'private'>('all');
+
+  // Join requests state
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [showRequestsDialog, setShowRequestsDialog] = useState(false);
+  const [loadingRequests, setLoadingRequests] = useState(false);
 
   // WebSocket connection
   useEffect(() => {
@@ -432,6 +437,47 @@ export default function ChatsPage() {
     }
   };
 
+  // Load join requests for a group
+  const loadJoinRequests = async (groupId: number) => {
+    try {
+      setLoadingRequests(true);
+      const requests = await getGroupRequests(groupId);
+      setJoinRequests(requests.filter(req => req.status === 'pending'));
+    } catch (err) {
+      console.error('Failed to load join requests:', err);
+      alert('Failed to load join requests');
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
+
+  // Accept a join request
+  const handleAcceptRequest = async (requestId: number) => {
+    try {
+      await acceptJoinRequest(requestId);
+      setJoinRequests(prev => prev.filter(req => req.id !== requestId));
+      if (selectedChatId && selectedChatType === 'group') {
+        loadGroupMembers(selectedChatId);
+      }
+      alert('Request accepted!');
+    } catch (err) {
+      console.error('Failed to accept request:', err);
+      alert('Failed to accept request');
+    }
+  };
+
+  // Decline a join request
+  const handleDeclineRequest = async (requestId: number) => {
+    try {
+      await declineJoinRequest(requestId);
+      setJoinRequests(prev => prev.filter(req => req.id !== requestId));
+      alert('Request declined');
+    } catch (err) {
+      console.error('Failed to decline request:', err);
+      alert('Failed to decline request');
+    }
+  };
+
   // Get the selected chat object (works for both group and private chats)
   const selectedChat = combinedChats.find(chat => chat.id === selectedChatId);
 
@@ -736,6 +782,17 @@ export default function ChatsPage() {
                 >
                   Invite Members
                 </button>
+                {currentUser && selectedChat.owner_id === currentUser.id && (
+                  <button
+                    onClick={() => {
+                      setShowRequestsDialog(true);
+                      loadJoinRequests(selectedChatId);
+                    }}
+                    className="w-full px-4 py-3 bg-secondary text-secondary-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                  >
+                    View Join Requests
+                  </button>
+                )}
               </div>
             </div>
           ) : selectedChat && selectedChat.chatType === 'private' ? (
@@ -1069,12 +1126,12 @@ export default function ChatsPage() {
                         <Avatar className="h-12 w-12">
                           <AvatarImage src={user.avatar} />
                           <AvatarFallback className="bg-main text-main-foreground font-heading">
-                            {user.first_name[0]}{user.last_name[0]}
+                            {user.first_name?.[0] || '?'}{user.last_name?.[0] || '?'}
                           </AvatarFallback>
                         </Avatar>
                         <div>
                           <p className="font-heading text-foreground">
-                            {user.first_name} {user.last_name}
+                            {user.first_name || 'Unknown'} {user.last_name || 'User'}
                           </p>
                           <p className="text-sm font-base text-foreground/60">{user.email}</p>
                         </div>
@@ -1086,6 +1143,77 @@ export default function ChatsPage() {
                       >
                         {inviting === user.id ? 'Inviting...' : 'Invite'}
                       </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Join Requests Dialog */}
+      <Dialog open={showRequestsDialog} onOpenChange={setShowRequestsDialog}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-base p-6">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl text-foreground">Join Requests</DialogTitle>
+            <DialogDescription className="text-sm font-base text-foreground/60 mt-2">
+              Manage pending requests to join this group.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-6">
+            {/* Loading State */}
+            {loadingRequests && (
+              <div className="flex justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
+              </div>
+            )}
+
+            {/* Requests List */}
+            {!loadingRequests && (
+              <div className="space-y-4">
+                {joinRequests.length === 0 ? (
+                  <p className="text-foreground/60 text-center p-8 font-base">
+                    No pending join requests.
+                  </p>
+                ) : (
+                  joinRequests.map((request) => (
+                    <div
+                      key={request.id}
+                      className="p-4 bg-secondary-background border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3 flex-1">
+                          <Avatar className="h-12 w-12">
+                            <AvatarFallback className="bg-main text-main-foreground font-heading border-2 border-border">
+                              U
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-heading text-foreground">
+                              User ID: {request.user_id}
+                            </p>
+                            <p className="text-sm font-base text-foreground/60">
+                              {new Date(request.created_at).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleAcceptRequest(request.id)}
+                            className="px-4 py-2 bg-green-500 text-white border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            onClick={() => handleDeclineRequest(request.id)}
+                            className="px-4 py-2 bg-red-500 text-white border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ))
                 )}
