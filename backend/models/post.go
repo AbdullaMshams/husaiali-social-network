@@ -78,7 +78,7 @@ func GetPostByID(postID int, viewerID int) (*Post, error) {
     var exists int
     err = db.DB.QueryRow(`
         SELECT 1 FROM follows
-        WHERE follower_id = ? AND followed_id = ? AND status = 'accepted'
+        WHERE follower_id = ? AND followee_id = ? AND status = 'accepted'
         LIMIT 1
     `, viewerID, p.UserID).Scan(&exists)
     if err != nil {
@@ -104,7 +104,7 @@ func ListFeed(viewerID, limit, offset int) ([]Post, error) {
         SELECT p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
         FROM posts p
         LEFT JOIN follows f
-          ON f.follower_id = ? AND f.followed_id = p.user_id AND f.status = 'accepted'
+          ON f.follower_id = ? AND f.followee_id = p.user_id AND f.status = 'accepted'
         WHERE p.visibility = 'public'
            OR p.user_id = ?
            OR (p.visibility = 'followers' AND f.id IS NOT NULL)
@@ -159,7 +159,7 @@ func ListUserPosts(targetUserID, viewerID, limit, offset int) ([]Post, error) {
             SELECT p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
             FROM posts p
             LEFT JOIN follows f
-              ON f.follower_id = ? AND f.followed_id = p.user_id AND f.status = 'accepted'
+              ON f.follower_id = ? AND f.followee_id = p.user_id AND f.status = 'accepted'
             WHERE p.user_id = ? AND (
                   p.visibility = 'public'
                OR (p.visibility = 'followers' AND f.id IS NOT NULL)

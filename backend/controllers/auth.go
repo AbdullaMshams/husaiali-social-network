@@ -83,6 +83,46 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func CheckNicknameHandler(db *sql.DB) http.HandlerFunc {
+  return func(w http.ResponseWriter, r *http.Request) {
+    // 1. Only allow GET or POST
+    if r.Method != http.MethodGet && r.Method != http.MethodPost {
+      http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+      return
+    }
+
+    var nickname string
+    if r.Method == http.MethodGet {
+      // GET /api/users/check-nickname?nickname=Abdulla
+      nickname = strings.TrimSpace(r.URL.Query().Get("nickname"))
+    } else {
+      // POST body: { "nickname": "Abdulla" }
+      var body struct{ Nickname string `json:"nickname"` }
+      if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+        http.Error(w, "Invalid request body", http.StatusBadRequest)
+        return
+      }
+      nickname = strings.TrimSpace(body.Nickname)
+    }
+
+    if nickname == "" {
+      http.Error(w, "Nickname required", http.StatusBadRequest)
+      return
+    }
+
+    available, err := models.IsNicknameAvailable(db, nickname)
+    if err != nil {
+      http.Error(w, "Server error", http.StatusInternalServerError)
+      return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]any{
+      "available": available,
+    })
+  }
+}
+
 func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

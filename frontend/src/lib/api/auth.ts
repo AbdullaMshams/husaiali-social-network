@@ -106,3 +106,20 @@ export async function getSessionUser(): Promise<SessionUser> {
   const data = await response.json();
   return data.user;
 }
+
+// Check if nickname is available
+export async function checkNickname(nickname: string): Promise<boolean> {
+  const url = `http://localhost:8082/api/users/check-nickname?nickname=${encodeURIComponent(nickname)}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'include', // important for cookies
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to check nickname');
+  }
+
+  const data = await response.json();
+  return data.available; // true or false
+}

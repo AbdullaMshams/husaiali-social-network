@@ -52,9 +52,15 @@ func main() {
 
 	// Routes - Simple MVC structure
 	router.HandleFunc("/api/register", authHandler.RegisterHandler)
+	router.HandleFunc("/api/users/check-nickname", controllers.CheckNicknameHandler(dbConn))
 	router.HandleFunc("/api/login", authHandler.LoginHandler)
 	router.HandleFunc("/api/logout", authHandler.LogoutHandler)
 	router.HandleFunc("/api/session", authHandler.GetSessionUser)
+
+	// ========================================================================
+	// UPLOAD ROUTES
+	// ========================================================================
+	router.HandleFunc("/api/uploads/avatar", controllers.HandleUploadAvatar)
 
 	// ========================================================================
 	// PROFILE ROUTE (NEW - was missing!)
@@ -124,9 +130,7 @@ func main() {
 		}
 	})
 
-	// ========================================================================
-	// CORS CONFIGURATION
-	// ========================================================================
+
 	c := cors.New(cors.Options{
 
 		AllowedOrigins: []string{"http://localhost:3000"},

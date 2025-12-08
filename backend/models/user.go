@@ -37,9 +37,7 @@ type Session struct {
 	Expiry time.Time
 }
 
-
 // AUTHENTICATION
-
 
 func HashPassword(password string) (string, error) {
 	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -51,9 +49,7 @@ func (u *User) CheckPassword(password string) bool {
 	return err == nil
 }
 
-
 // USER CRUD
-
 
 func CreateUser(db *sql.DB, user *User) error {
 	hashedPassword, err := HashPassword(user.PasswordHash)
@@ -116,9 +112,7 @@ func CreateUser(db *sql.DB, user *User) error {
 	return nil
 }
 
-
-// USER RETRIEVAL 
-
+// USER RETRIEVAL
 
 // GetUserByEmail - Used for login authentication
 func GetUserByEmail(db *sql.DB, email string) (*User, error) {
@@ -198,9 +192,7 @@ func GetUserByID(db *sql.DB, userID int) (*User, error) {
 	return &user, nil
 }
 
-
 // USER PROFILE (Heavy Query - For Profile Pages)
-
 
 // GetUserProfileByID - Full profile data with follower/post counts
 func GetUserProfileByID(db *sql.DB, userID int) (*User, error) {
@@ -257,9 +249,19 @@ func GetUserProfileByID(db *sql.DB, userID int) (*User, error) {
 	return &user, nil
 }
 
+// checks if a nickname is free to use
+func IsNicknameAvailable(db *sql.DB, nickname string) (bool, error) {
+	var count int
+
+	err := db.QueryRow("SELECT COUNT(1) FROM users WHERE nickname = ?", nickname).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	// If count == 0, nickname is available (true). Otherwise, taken (false).
+	return count == 0, nil
+}
 
 // FOLLOW SYSTEM
-
 
 // CheckFollowStatus returns "none", "pending", "accepted", or "declined"
 func CheckFollowStatus(db *sql.DB, followerID, followeeID int) (string, error) {
@@ -278,9 +280,7 @@ func CheckFollowStatus(db *sql.DB, followerID, followeeID int) (string, error) {
 	return status, nil
 }
 
-
-// USER LISTING 
-
+// USER LISTING
 
 // GetAllUsers - Returns list of all users (FIXED: removed password_hash from scan)
 func GetAllUsers(db *sql.DB) ([]User, error) {
@@ -331,9 +331,7 @@ func GetAllUsers(db *sql.DB) ([]User, error) {
 	return users, nil
 }
 
-
 // SESSION MANAGEMENT
-
 
 func CreateSession(db *sql.DB, userID int) (*Session, error) {
 	sessionUUID := uuid.Must(uuid.NewV4()).String()

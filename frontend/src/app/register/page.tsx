@@ -1,9 +1,5 @@
-import AuthForm from '@/components/ui/auth/AuthForm';
+import AuthPage from '@/components/AuthPage/AuthPage';
 
 export default function RegisterPage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <AuthForm type="register" />
-    </div>
-  );
+  return <AuthPage />;
 }
