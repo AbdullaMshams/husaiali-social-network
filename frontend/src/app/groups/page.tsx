@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import * as groupService from '@/services/groupService';
 import type { Group, GroupDetails, JoinRequest, Invitation } from '@/services/groupService';
 import { useAuth } from '@/context/AuthContext';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
@@ -422,16 +421,21 @@ const currentUserId = user?.id;
               <p className="text-foreground font-base text-lg">No groups yet. Be the first to create one!</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {sortedGroups.map(group => (
                 <Popover key={group.id} onOpenChange={(open) => { if (open) handleViewGroup(group.id) }}>
                   <PopoverTrigger asChild>
-                    <Card
-                      className="relative cursor-pointer hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all duration-200 p-0 gap-0"
-                    >
-                      <CardContent className="p-4">
-                        {/* Group Cover Image or Avatar/Icon */}
-                        <div className="aspect-square rounded-base flex items-center justify-center mb-3 border-2 border-border overflow-hidden">
+                    <div className="relative group">
+                      {/* Discord-style Server Card with Neobrutalism */}
+                      <div
+                        className="relative cursor-pointer bg-[#2b2d31] rounded-lg overflow-hidden
+                                   border-4 border-border
+                                   shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                                   hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none
+                                   transition-all duration-200"
+                      >
+                        {/* Banner Image */}
+                        <div className="relative h-[120px] bg-gradient-to-br from-orange-500 to-orange-600">
                           {group.cover_image ? (
                             <img
                               src={`http://localhost:8082${group.cover_image}`}
@@ -439,32 +443,72 @@ const currentUserId = user?.id;
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 flex items-center justify-center">
-                              <span className="text-5xl font-heading text-white drop-shadow-lg">
-                                {group.title.charAt(0).toUpperCase()}
-                              </span>
+                            <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600"></div>
+                          )}
+
+                          {/* Server Icon Overlay - Circular like Discord with Neobrutalism */}
+                          <div className="absolute -bottom-6 left-4">
+                            <div className="relative">
+                              <div className="w-16 h-16 rounded-full border-[5px] border-[#2b2d31] bg-[#2b2d31] overflow-hidden
+                                            shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
+                                {group.cover_image ? (
+                                  <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
+                                    <span className="text-2xl font-heading font-bold text-white">
+                                      {group.title.charAt(0).toUpperCase()}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
+                                    <span className="text-2xl font-heading font-bold text-white">
+                                      {group.title.charAt(0).toUpperCase()}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Online Badge with Neobrutalism */}
+                              <div className="absolute bottom-0 right-0 bg-[#23a559] border-[3px] border-[#2b2d31] rounded-full w-5 h-5
+                                            shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"></div>
+                            </div>
+                          </div>
+
+                          {/* Owner Crown Badge with Neobrutalism */}
+                          {isOwner(group) && (
+                            <div className="absolute top-2 right-2 bg-yellow-400 border-2 border-border rounded-full w-8 h-8 flex items-center justify-center
+                                          shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                              <span className="text-sm">👑</span>
                             </div>
                           )}
                         </div>
 
-                        {/* Group Name */}
-                        <h3 className="font-heading text-foreground text-center text-sm truncate mb-1">
-                          {group.title}
-                        </h3>
+                        {/* Content Section */}
+                        <div className="p-4 pt-8">
+                          {/* Group Name */}
+                          <h3 className="font-heading font-semibold text-white text-base truncate mb-1">
+                            {group.title}
+                          </h3>
 
-                        {/* Description/Subtext */}
-                        <p className="text-foreground/60 text-xs text-center font-base">
-                          Click to explore
-                        </p>
-                      </CardContent>
+                          {/* Description */}
+                          <p className="text-[#b5bac1] text-xs font-base leading-relaxed line-clamp-2 min-h-[2.5rem] mb-3">
+                            {group.description || 'Join this group to connect with others!'}
+                          </p>
 
-                      {/* Owner Badge */}
-                      {isOwner(group) && (
-                        <div className="absolute -top-3 -right-3 bg-yellow-400 border-2 border-border rounded-full w-10 h-10 flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] z-10">
-                          <span className="text-lg">👑</span>
+                          {/* Stats Row */}
+                          <div className="flex items-center gap-3 text-xs font-base text-[#b5bac1]">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-2 h-2 bg-[#23a559] rounded-full"></div>
+                              <span className="font-medium text-white">{group.member_count}</span>
+                              <span>Online</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-2 h-2 bg-[#80848e] rounded-full"></div>
+                              <span className="font-medium text-white">{group.member_count}</span>
+                              <span>Members</span>
+                            </div>
+                          </div>
                         </div>
-                      )}
-                    </Card>
+                      </div>
+                    </div>
                   </PopoverTrigger>
 
                   <PopoverContent className="w-96 p-0" align="start" sideOffset={8}>

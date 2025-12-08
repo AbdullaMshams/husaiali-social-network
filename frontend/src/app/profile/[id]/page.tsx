@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 type ProfileResponse = {
   profile: {
@@ -27,10 +27,12 @@ const API_BASE = "http://localhost:8082";
 
 export default function ProfilePage() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id;
 
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isMutualFollower, setIsMutualFollower] = useState(false);
 
   async function followUser() {
   const res = await fetch(`${API_BASE}/api/follows/${profile.id}`, {
@@ -57,6 +59,11 @@ async function unfollowUser() {
   }
 }
 
+function handleMessage() {
+  // Navigate to chats page with this user's ID as a parameter
+  router.push(`/chats?userId=${profile.id}`);
+}
+
 
   useEffect(() => {
     async function fetchData() {
@@ -66,6 +73,19 @@ async function unfollowUser() {
       const profileData = await res.json();
       setData(profileData);
       setLoading(false);
+
+      // Check if users are mutual followers (only if we follow them)
+      if (profileData.context.followStatus === "accepted") {
+        const mutualRes = await fetch(`${API_BASE}/api/follows/${id}/mutual`, {
+          credentials: "include",
+        });
+        if (mutualRes.ok) {
+          const mutualData = await mutualRes.json();
+          setIsMutualFollower(mutualData.is_mutual);
+        }
+      } else {
+        setIsMutualFollower(false);
+      }
     }
     if (id) fetchData();
   }, [id]);
@@ -119,12 +139,26 @@ async function unfollowUser() {
         </button>
       )}
       {context.followStatus === "accepted" && (
-        <button
-          onClick={unfollowUser}
-          className="px-4 py-2 bg-gray-500 text-white rounded"
-        >
-          Unfollow
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={unfollowUser}
+            className="px-4 py-2 bg-gray-500 text-white rounded"
+          >
+            Unfollow
+          </button>
+          <button
+            onClick={handleMessage}
+            disabled={!isMutualFollower}
+            className={`px-4 py-2 rounded ${
+              isMutualFollower
+                ? "bg-blue-500 text-white hover:bg-blue-600"
+                : "bg-gray-300 text-gray-500 cursor-not-allowed"
+            }`}
+            title={!isMutualFollower ? "Both users must follow each other to message" : "Send message"}
+          >
+            Message
+          </button>
+        </div>
       )}
     </div>
   )}
