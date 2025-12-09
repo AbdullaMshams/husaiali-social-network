@@ -223,5 +223,7 @@ export default function HomePage() {
         </div>
       </SidebarInset>
     </SidebarProvider>
+      </main>
+    </div>
   );
 }

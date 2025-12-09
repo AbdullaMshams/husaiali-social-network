@@ -230,7 +230,7 @@ export default function PostsPage() {
           <h1 className="text-4xl font-heading text-foreground">Posts</h1>
           <div className="flex items-center gap-3">
             <span className="text-sm font-base text-foreground/60">
-              {user?.nickname || user?.email || user?.firstName}
+              {user?.email || user?.firstName}
             </span>
             <button
               onClick={loadFeed}
@@ -547,6 +547,7 @@ export default function PostsPage() {
           })}
         </ul>
       )}
+      </div>
     </div>
   );
 }
