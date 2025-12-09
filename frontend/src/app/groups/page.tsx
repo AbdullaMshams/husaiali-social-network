@@ -10,12 +10,22 @@ import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { CheckCircle2, XCircle, ChevronsUpDown, Check, Search } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function GroupsPage() {
   // Load current user from localStorage (read-only)
 
 const { user } = useAuth();
 const currentUserId = user?.id;
+
+  // Helper function to get initials from group title (max 3 letters)
+  const getGroupInitials = (title: string): string => {
+    return title
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase())
+      .join('')
+      .slice(0, 3);
+  };
 
   // const [groups, setGroups] = useState<Group[]>([]);
   const [groups, setGroups] = useState<Group[] | null>(null);
@@ -34,6 +44,8 @@ const currentUserId = user?.id;
   const [searchQuery, setSearchQuery] = useState('');
   const [coverImage, setCoverImage] = useState<File | null>(null);
   const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const [logoImage, setLogoImage] = useState<File | null>(null);
+  const [logoImagePreview, setLogoImagePreview] = useState<string | null>(null);
 
   //Filter options
   const filters = [
@@ -98,6 +110,16 @@ const currentUserId = user?.id;
     }
   };
 
+  const handleLogoImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoImage(file);
+      // Create preview URL
+      const previewUrl = URL.createObjectURL(file);
+      setLogoImagePreview(previewUrl);
+    }
+  };
+
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -105,16 +127,22 @@ const currentUserId = user?.id;
     setSuccess('');
 
     try {
-      await groupService.createGroup(newGroupTitle, newGroupDescription, coverImage || undefined);
-      setSuccess('Group created successfully!');
+      await groupService.createGroup(newGroupTitle, newGroupDescription, coverImage || undefined, logoImage || undefined);
+      toast.success('Group created successfully!', {
+        description: 'Your new group is now live.',
+      });
       setNewGroupTitle('');
       setNewGroupDescription('');
       setCoverImage(null);
       setCoverImagePreview(null);
+      setLogoImage(null);
+      setLogoImagePreview(null);
       setShowCreateForm(false);
       loadGroups();
     } catch (err) {
-      setError('Failed to create group');
+      toast.error('Failed to create group', {
+        description: 'Please try again later.',
+      });
     } finally {
       setLoading(false);
     }
@@ -305,25 +333,32 @@ const currentUserId = user?.id;
 
         {/* Create Group Form */}
         {showCreateForm && (
-          <div className="bg-white border-2 border-border rounded-base p-6 mb-6 shadow-shadow">
-            <form onSubmit={handleCreateGroup} className="space-y-4">
+          <div className="bg-main border-4 border-border rounded-base p-6 mb-6 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+            <h2 className="text-2xl font-heading text-main-foreground mb-6">Create New Group</h2>
+            <form onSubmit={handleCreateGroup} className="space-y-6">
               <div>
-                <label className="block text-foreground font-heading mb-2">Group Name</label>
+                <label className="block text-main-foreground font-heading mb-3 text-lg">Group Name</label>
                 <input
                   type="text"
                   value={newGroupTitle}
                   onChange={(e) => setNewGroupTitle(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border-2 border-border rounded-base text-foreground font-base focus:ring-2 focus:ring-ring outline-none transition"
+                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-foreground font-base
+                           shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                           focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
+                           outline-none transition-all"
                   placeholder="Enter group name..."
                   required
                 />
               </div>
               <div>
-                <label className="block text-foreground font-heading mb-2">Description</label>
+                <label className="block text-main-foreground font-heading mb-3 text-lg">Description</label>
                 <textarea
                   value={newGroupDescription}
                   onChange={(e) => setNewGroupDescription(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border-2 border-border rounded-base text-foreground font-base focus:ring-2 focus:ring-ring outline-none transition resize-none"
+                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-foreground font-base
+                           shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                           focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
+                           outline-none transition-all resize-none"
                   rows={3}
                   placeholder="What's this group about?"
                 />
@@ -331,17 +366,25 @@ const currentUserId = user?.id;
 
               {/* Cover Image Upload */}
               <div>
-                <label className="block text-foreground font-heading mb-2">Cover Image (Optional)</label>
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleCoverImageChange}
-                  className="cursor-pointer file:cursor-pointer file:mr-4 file:px-4 file:py-2 file:rounded-base file:border-2 file:border-border file:bg-main file:text-main-foreground file:font-base hover:file:bg-main/90"
-                />
+                <label className="block text-main-foreground font-heading mb-3 text-lg">Cover Image (Optional)</label>
+                <p className="text-xs text-main-foreground/80 font-base mb-3">Banner image displayed at the top of the group card</p>
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCoverImageChange}
+                    className="w-full cursor-pointer bg-background border-4 border-border rounded-base
+                             shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-main-foreground
+                             file:font-heading file:cursor-pointer file:transition-all
+                             hover:file:bg-main/90
+                             text-foreground font-base"
+                  />
+                </div>
 
                 {/* Image Preview */}
                 {coverImagePreview && (
-                  <div className="mt-3 relative w-full h-48 border-2 border-border rounded-base overflow-hidden">
+                  <div className="mt-4 relative w-full h-48 border-4 border-border rounded-base overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                     <img
                       src={coverImagePreview}
                       alt="Cover preview"
@@ -353,9 +396,55 @@ const currentUserId = user?.id;
                         setCoverImage(null);
                         setCoverImagePreview(null);
                       }}
-                      className="absolute top-2 right-2 bg-red-500 text-white px-2 py-1 rounded-base text-xs border-2 border-border shadow-shadow hover:bg-red-600"
+                      className="absolute top-3 right-3 bg-red-500 text-white px-4 py-2 rounded-base font-heading text-sm
+                               border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                               hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
+                               transition-all"
                     >
                       Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Logo Image Upload */}
+              <div>
+                <label className="block text-main-foreground font-heading mb-3 text-lg">Logo Image (Optional)</label>
+                <p className="text-xs text-main-foreground/80 font-base mb-3">Circular icon displayed on the group card (replaces initials)</p>
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoImageChange}
+                    className="w-full cursor-pointer bg-background border-4 border-border rounded-base
+                             shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
+                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-main-foreground
+                             file:font-heading file:cursor-pointer file:transition-all
+                             hover:file:bg-main/90
+                             text-foreground font-base"
+                  />
+                </div>
+
+                {/* Logo Preview */}
+                {logoImagePreview && (
+                  <div className="mt-4 relative w-32 h-32 border-4 border-border rounded-full overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                    <img
+                      src={logoImagePreview}
+                      alt="Logo preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoImage(null);
+                        setLogoImagePreview(null);
+                      }}
+                      className="absolute top-1 right-1 bg-red-500 text-white px-3 py-1 rounded-base font-heading text-xs
+                               border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
+                               hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]
+                               transition-all"
+                    >
+                      ✕
                     </button>
                   </div>
                 )}
@@ -364,9 +453,13 @@ const currentUserId = user?.id;
               <button
                 type="submit"
                 disabled={loading}
-                className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-background text-foreground px-8 py-4 rounded-base font-heading text-lg
+                         border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]
+                         hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]
+                         active:translate-x-[6px] active:translate-y-[6px] active:shadow-none
+                         transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0"
               >
-                {loading ? 'Creating...' : 'Create Group'}
+                {loading ? '⏳ Creating Group...' : '✨ Create Group'}
               </button>
             </form>
           </div>
@@ -446,39 +539,28 @@ const currentUserId = user?.id;
                             <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600"></div>
                           )}
 
-                          {/* Server Icon Overlay - Circular like Discord with Neobrutalism */}
+                          {/* Server Icon Overlay - Square with Neobrutalism */}
                           <div className="absolute -bottom-6 left-4">
                             <div className="relative">
-                              <div className="w-16 h-16 rounded-full border-[5px] border-[#2b2d31] bg-[#2b2d31] overflow-hidden
+                              <div className="w-16 h-16 rounded-base border-[5px] border-[#2b2d31] bg-[#2b2d31] overflow-hidden
                                             shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
-                                {group.cover_image ? (
-                                  <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
-                                    <span className="text-2xl font-heading font-bold text-white">
-                                      {group.title.charAt(0).toUpperCase()}
-                                    </span>
-                                  </div>
+                                {group.logo_image ? (
+                                  <img
+                                    src={`http://localhost:8082${group.logo_image}`}
+                                    alt={group.title}
+                                    className="w-full h-full object-cover"
+                                  />
                                 ) : (
-                                  <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
-                                    <span className="text-2xl font-heading font-bold text-white">
-                                      {group.title.charAt(0).toUpperCase()}
+                                  <div className="w-full h-full bg-main flex items-center justify-center">
+                                    <span className="text-2xl font-heading font-bold text-main-foreground">
+                                      {getGroupInitials(group.title)}
                                     </span>
                                   </div>
                                 )}
                               </div>
-
-                              {/* Online Badge with Neobrutalism */}
-                              <div className="absolute bottom-0 right-0 bg-[#23a559] border-[3px] border-[#2b2d31] rounded-full w-5 h-5
-                                            shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]"></div>
                             </div>
                           </div>
 
-                          {/* Owner Crown Badge with Neobrutalism */}
-                          {isOwner(group) && (
-                            <div className="absolute top-2 right-2 bg-yellow-400 border-2 border-border rounded-full w-8 h-8 flex items-center justify-center
-                                          shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                              <span className="text-sm">👑</span>
-                            </div>
-                          )}
                         </div>
 
                         {/* Content Section */}
@@ -496,12 +578,7 @@ const currentUserId = user?.id;
                           {/* Stats Row */}
                           <div className="flex items-center gap-3 text-xs font-base text-[#b5bac1]">
                             <div className="flex items-center gap-1.5">
-                              <div className="w-2 h-2 bg-[#23a559] rounded-full"></div>
-                              <span className="font-medium text-white">{group.member_count}</span>
-                              <span>Online</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-2 h-2 bg-[#80848e] rounded-full"></div>
+                              <div className="w-2 h-2 bg-main rounded-full"></div>
                               <span className="font-medium text-white">{group.member_count}</span>
                               <span>Members</span>
                             </div>
@@ -544,25 +621,26 @@ const currentUserId = user?.id;
 
                         {/* Actions */}
                         <div className="flex gap-2 pt-2 border-t-2 border-border">
-                          {!isOwner(selectedGroup.group) && isMemberOfSelectedGroup() && (
-                            <Button asChild className="flex-1" size="sm">
-                              <a href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}>
-                                💬 Chat
-                              </a>
-                            </Button>
-                          )}
-                          {!isOwner(selectedGroup.group) && !isMemberOfSelectedGroup() && (
-                            <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} className="flex-1" size="sm">
-                              Join Group
-                            </Button>
-                          )}
-                          {isOwner(selectedGroup.group) && (
-                            <Button asChild className="flex-1" size="sm">
-                              <a href={`/chat?group_id=${selectedGroup.group.id}&group_name=${encodeURIComponent(selectedGroup.group.title)}`}>
-                                💬 Open Chat
-                              </a>
-                            </Button>
-                          )}
+                          {(() => {
+                            const isGroupOwner = isOwner(selectedGroup.group);
+                            const isMember = isMemberOfSelectedGroup();
+
+                            if (isGroupOwner || isMember) {
+                              return (
+                                <Button asChild className="flex-1" size="sm">
+                                  <a href={`/chats?group_id=${selectedGroup.group.id}`}>
+                                    💬 {isGroupOwner ? 'Open Chat' : 'Go to Chat'}
+                                  </a>
+                                </Button>
+                              );
+                            } else {
+                              return (
+                                <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} className="flex-1" size="sm">
+                                  Join Group
+                                </Button>
+                              );
+                            }
+                          })()}
                         </div>
                       </div>
                     ) : (

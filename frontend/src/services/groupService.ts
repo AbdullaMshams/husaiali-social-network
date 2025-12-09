@@ -9,6 +9,7 @@ export interface Group {
   created_at: string;
   member_count: number;
   cover_image: string;
+  logo_image: string;
 }
 
 export interface GroupMember {
@@ -58,10 +59,20 @@ async function fetchWithAuth(url: string, options: RequestInit = {}) {
     ...options,
     credentials: "include", // ✅ CRITICAL FOR AUTH
   });
-  
+
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Request failed: ${response.status}`);
+    // Try to parse JSON error message
+    try {
+      const errorData = JSON.parse(text);
+      throw new Error(errorData.error || text || `Request failed: ${response.status}`);
+    } catch (e) {
+      // If JSON parsing fails, throw the text as-is
+      if (e instanceof SyntaxError) {
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+      throw e;
+    }
   }
 
   return response.json();
@@ -73,12 +84,15 @@ export async function getAllGroups(): Promise<Group[]> {
 }
 
 // Create a new group
-export async function createGroup(title: string, description: string, coverImage?: File) {
+export async function createGroup(title: string, description: string, coverImage?: File, logoImage?: File) {
   const formData = new FormData();
   formData.append('title', title);
   formData.append('description', description);
   if (coverImage) {
     formData.append('cover_image', coverImage);
+  }
+  if (logoImage) {
+    formData.append('logo_image', logoImage);
   }
 
   return fetchWithAuth(`${API_BASE}/groups/create`, {

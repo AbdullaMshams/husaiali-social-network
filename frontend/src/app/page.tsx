@@ -1,11 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/AppSidebar';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
+import { getUserChats, getPrivateChats, type ChatGroup, type PrivateChat } from '@/services/chatService';
+import { getAllGroups, requestJoinGroup, type Group } from '@/services/groupService';
 import Link from 'next/link';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from 'sonner';
 
 type Post = {
   id: number;
@@ -23,13 +28,138 @@ type Post = {
   };
 };
 
+// Combined chat type for unified display
+type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
+
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8082';
 
+// Helper function to get initials from group title (max 3 letters)
+const getGroupInitials = (title: string): string => {
+  return title
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase())
+    .join('')
+    .slice(0, 3);
+};
+
 export default function HomePage() {
+  const router = useRouter();
   const [posts, setPosts] = useState<Post[]>([]);
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Recent chats state
+  const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
+  const [loadingChats, setLoadingChats] = useState(false);
+
+  // Popular communities state
+  const [popularCommunities, setPopularCommunities] = useState<Group[]>([]);
+  const [loadingCommunities, setLoadingCommunities] = useState(false);
+  const [joiningGroupId, setJoiningGroupId] = useState<number | null>(null);
+
+  // Load recent chats
+  async function loadRecentChats() {
+    try {
+      setLoadingChats(true);
+      const [groupData, privateData] = await Promise.all([
+        getUserChats(),
+        getPrivateChats()
+      ]);
+
+      // Combine and sort by last message time
+      const combined: CombinedChat[] = [
+        ...groupData.map(chat => ({ ...chat, chatType: 'group' as const })),
+        ...privateData.map(chat => ({
+          ...chat,
+          chatType: 'private' as const,
+          id: chat.user_id,
+          title: chat.nickname || `${chat.first_name} ${chat.last_name}`,
+        })),
+      ];
+
+      // Sort by last_message_time (most recent first) and limit to 3
+      const sorted = combined
+        .sort((a, b) => {
+          const timeA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
+          const timeB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(0, 3);
+
+      setRecentChats(sorted);
+    } catch (err) {
+      console.error('Failed to load recent chats:', err);
+    } finally {
+      setLoadingChats(false);
+    }
+  }
+
+  // Load popular communities
+  async function loadPopularCommunities() {
+    try {
+      setLoadingCommunities(true);
+
+      // Fetch both all groups and user's groups in parallel
+      const [allGroups, userGroupChats] = await Promise.all([
+        getAllGroups(),
+        getUserChats()
+      ]);
+
+      // Get IDs of groups the user is already a member of
+      const userGroupIds = new Set(userGroupChats.map(chat => chat.id));
+
+      // Filter out groups the user is already part of
+      const nonMemberGroups = allGroups.filter(group => !userGroupIds.has(group.id));
+
+      // Sort by member_count (most members first) and limit to 4
+      const sorted = nonMemberGroups
+        .sort((a, b) => b.member_count - a.member_count)
+        .slice(0, 4);
+
+      setPopularCommunities(sorted);
+    } catch (err) {
+      console.error('Failed to load popular communities:', err);
+    } finally {
+      setLoadingCommunities(false);
+    }
+  }
+
+  // Handle join request
+  async function handleJoinRequest(groupId: number) {
+    try {
+      setJoiningGroupId(groupId);
+      await requestJoinGroup(groupId);
+
+      // Show success message
+      toast.success('Join request sent successfully!', {
+        description: 'The group owner will review your request.',
+      });
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+
+      // Check if it's a duplicate request error
+      if (errorMessage.includes('already have a pending join request') ||
+          errorMessage.includes('already') ||
+          errorMessage.includes('pending')) {
+        toast.error('Request already sent', {
+          description: 'You have already sent a join request to this group.',
+        });
+      } else if (errorMessage.includes('already a member')) {
+        toast.error('Already a member', {
+          description: 'You are already a member of this group.',
+        });
+      } else {
+        // Only log unexpected errors
+        console.error('Failed to send join request:', err);
+        toast.error('Failed to send join request', {
+          description: 'Please try again later.',
+        });
+      }
+    } finally {
+      setJoiningGroupId(null);
+    }
+  }
 
   // Load current user
   useEffect(() => {
@@ -37,11 +167,17 @@ export default function HomePage() {
       try {
         const user = await getSessionUser();
         setCurrentUser(user);
+        // Load recent chats and popular communities after getting user
+        if (user) {
+          loadRecentChats();
+          loadPopularCommunities();
+        }
       } catch (err) {
         console.error('Not authenticated:', err);
       }
     }
     loadUser();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load all posts feed
@@ -68,42 +204,13 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 p-8">
-      <main className="text-center text-white">
-        <h1 className="text-6xl font-bold mb-4">Social Network</h1>
-        <p className="text-2xl mb-8 opacity-90">Connect with friends and join groups!</p>
-
-        <div className="flex gap-4 justify-center flex-wrap">
-          <Link
-            href="/groups"
-            className="bg-white text-blue-600 px-8 py-4 rounded-lg font-bold text-lg hover:bg-blue-50 transition shadow-lg"
-          >
-            🏠 Go to Groups
-          </Link>
-
-          <Link
-            href="/posts"
-            className="bg-white text-purple-600 px-8 py-4 rounded-lg font-bold text-lg hover:bg-purple-50 transition shadow-lg"
-          >
-            📝 Go to Posts
-          </Link>
-
-          <a
-            href="http://localhost:8082"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-green-500 text-white px-8 py-4 rounded-lg font-bold text-lg hover:bg-green-600 transition shadow-lg"
-          >
-            🚀 Backend API
-          </a>
-        </div>
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <div className="min-h-screen bg-background p-6">
-          <div className="max-w-4xl mx-auto space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
+        <div className="min-h-screen bg-background p-6 relative">
+          <div className="max-w-7xl mx-auto">
+            {/* Header - Above both columns */}
+            <div className="flex items-center justify-between mb-6">
               <h1 className="text-4xl font-heading text-foreground">Home Feed</h1>
               {currentUser && (
                 <Link href="/posts">
@@ -113,6 +220,11 @@ export default function HomePage() {
                 </Link>
               )}
             </div>
+
+            {/* Two Column Layout - Feed + Recent Chats */}
+            <div className="flex gap-6">
+              {/* Main Feed Content */}
+              <div className="flex-1 max-w-4xl space-y-6">
 
             {/* Loading State */}
             {loading && (
@@ -219,11 +331,178 @@ export default function HomePage() {
                 ))}
               </div>
             )}
+              </div>
+
+              {/* Recent Chats - Separate Column (Hidden on mobile, visible on lg screens) */}
+              {currentUser && (
+                <div className="hidden lg:block w-80 sticky top-6 self-start space-y-6">
+                  {/* Recent Chats Card */}
+                  <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="text-xl font-heading text-foreground">Recent Chats</h2>
+                      <button
+                        onClick={() => router.push('/chats')}
+                        className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    {loadingChats ? (
+                      <div className="flex justify-center p-4">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
+                      </div>
+                    ) : recentChats.length === 0 ? (
+                      <p className="text-foreground/60 text-center p-4 font-base text-sm">
+                        No recent chats
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {recentChats.map((chat) => (
+                          <button
+                            key={chat.id}
+                            onClick={() => {
+                              // Navigate to chats page with chat ID and type
+                              console.log('🔍 Clicking on chat:', { id: chat.id, title: chat.title, type: chat.chatType });
+                              const params = new URLSearchParams({
+                                chatId: chat.id.toString(),
+                                chatType: chat.chatType
+                              });
+                              const url = `/chats?${params.toString()}`;
+                              console.log('🔍 Navigating to:', url);
+                              router.push(url);
+                            }}
+                            className="w-full flex items-center gap-3 p-3 bg-background border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                          >
+                            {/* Chat Avatar */}
+                            <div className="w-10 h-10 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
+                              {chat.chatType === 'group' && chat.cover_image ? (
+                                <img
+                                  src={`http://localhost:8082${chat.cover_image}`}
+                                  alt={chat.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
+                                  <span className="text-white font-heading text-sm">
+                                    {chat.title.charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Chat Info */}
+                            <div className="flex-1 min-w-0 text-left">
+                              <h3 className="font-heading text-sm text-foreground truncate">
+                                {chat.title}
+                              </h3>
+                              <p className="text-xs font-base text-foreground/60 truncate">
+                                {chat.last_message || 'No messages'}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Popular Communities Card */}
+                  <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="text-xl font-heading text-foreground">Popular Communities</h2>
+                      <button
+                        onClick={() => router.push('/groups')}
+                        className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+                      >
+                        View All
+                      </button>
+                    </div>
+
+                    {loadingCommunities ? (
+                      <div className="flex justify-center p-4">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
+                      </div>
+                    ) : popularCommunities.length === 0 ? (
+                      <p className="text-foreground/60 text-center p-4 font-base text-sm">
+                        No communities yet
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3">
+                        {popularCommunities.map((group) => (
+                          <Popover key={group.id}>
+                            <PopoverTrigger asChild>
+                              <div className="relative cursor-pointer bg-[#2b2d31] rounded-lg overflow-hidden border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all duration-200">
+                                {/* Banner Image */}
+                                <div className="relative h-[60px] bg-gradient-to-br from-orange-500 to-orange-600">
+                                  {group.cover_image && (
+                                    <img
+                                      src={`http://localhost:8082${group.cover_image}`}
+                                      alt={group.title}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  )}
+                                </div>
+
+                                {/* Square Icon Overlay */}
+                                <div className="absolute top-[36px] left-3 w-10 h-10 rounded-base border-4 border-[#2b2d31] bg-main flex items-center justify-center overflow-hidden">
+                                  {group.logo_image ? (
+                                    <img
+                                      src={`http://localhost:8082${group.logo_image}`}
+                                      alt={group.title}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-main-foreground font-heading text-sm">
+                                      {getGroupInitials(group.title)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Content Section */}
+                                <div className="p-3 pt-6">
+                                  <h3 className="font-heading text-sm text-white mb-1 truncate">
+                                    {group.title}
+                                  </h3>
+                                  <div className="flex items-center gap-2 text-xs text-gray-400">
+                                    <div className="flex items-center gap-1">
+                                      <div className="w-2 h-2 rounded-full bg-main"></div>
+                                      <span>{group.member_count} {group.member_count === 1 ? 'member' : 'members'}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-64 bg-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+                              <div className="space-y-3">
+                                <div>
+                                  <h3 className="font-heading text-lg text-foreground mb-1">{group.title}</h3>
+                                  <p className="text-xs font-base text-foreground/60">
+                                    {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
+                                  </p>
+                                </div>
+                                <p className="text-sm font-base text-foreground/80">
+                                  {group.description}
+                                </p>
+                                <button
+                                  onClick={() => handleJoinRequest(group.id)}
+                                  disabled={joiningGroupId === group.id}
+                                  className="w-full px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  {joiningGroupId === group.id ? 'Sending Request...' : 'Request to Join'}
+                                </button>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </SidebarInset>
     </SidebarProvider>
-      </main>
-    </div>
   );
 }
