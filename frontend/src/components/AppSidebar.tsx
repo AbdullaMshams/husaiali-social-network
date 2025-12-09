@@ -1,210 +1,267 @@
 "use client";
 
 import * as React from "react";
+import { useState, useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Sidebar,
-  SidebarHeader,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/context/AuthContext";
+import { getSessionUser, type SessionUser } from "@/lib/api/auth";
 import {
   Home,
-  Compass,
-  TrendingUp,
-  Bookmark,
-  FolderOpen,
-  Settings,
-  LogOut,
+  FileText,
+  Users,
+  MessageCircle,
+  User,
   ChevronDown,
   type LucideIcon,
 } from "lucide-react";
 
-// Types
+const API_BASE = "http://localhost:8082";
+
+// Navigation items
 interface NavItem {
   icon: LucideIcon;
   label: string;
-  href?: string;
-  isActive?: boolean;
+  href: string;
 }
 
-interface Friend {
-  id: string;
-  name: string;
-  avatar?: string;
-  initials: string;
-  status?: "online" | "offline" | "away";
+const NAV_ITEMS: NavItem[] = [
+  { icon: Home, label: "Home", href: "/" },
+  { icon: FileText, label: "Posts", href: "/posts" },
+  { icon: Users, label: "Groups", href: "/groups" },
+  { icon: MessageCircle, label: "Chats", href: "/chats" },
+];
+
+// Mutual friend type
+interface MutualFriend {
+  id: number;
+  firstName: string;
+  lastName: string;
+  nickname?: string | null;
+  avatarPath?: string | null;
 }
 
-// Configuration
-const MAIN_NAV_ITEMS: NavItem[] = [
-  { icon: Home, label: "Home", href: "/", isActive: true },
-  { icon: Compass, label: "Discover", href: "/discover" },
-  { icon: TrendingUp, label: "Trending", href: "/trending" },
-  { icon: Bookmark, label: "Bookmarks", href: "/bookmarks" },
-  { icon: FolderOpen, label: "Collections", href: "/collections" },
-];
-
-const SETTINGS_NAV_ITEMS: NavItem[] = [
-  { icon: Settings, label: "Settings", href: "/settings" },
-  { icon: LogOut, label: "Logout", href: "/logout" },
-];
-
-// Mock data - Replace with your actual data fetching
-const MOCK_FRIENDS: Friend[] = [
-  { id: "1", name: "John Doe", initials: "JD", status: "online" },
-  { id: "2", name: "Jane Smith", initials: "JS", status: "online" },
-  { id: "3", name: "Bob Fisher", initials: "BF", status: "offline" },
-  { id: "4", name: "Alice Johnson", initials: "AJ", status: "away" },
-];
-
-// Sub-components
-const NavSection = React.memo<{
-  items: NavItem[];
-  onItemClick?: (item: NavItem) => void;
-}>(({ items, onItemClick }) => (
-  <SidebarMenu>
-    {items.map((item) => (
-      <SidebarMenuItem key={item.label}>
-        <SidebarMenuButton
-          isActive={item.isActive}
-          onClick={() => onItemClick?.(item)}
-          className="hover:bg-[#3a3a3a] data-[active=true]:bg-[#3a3a3a] text-gray-400 hover:text-white data-[active=true]:text-white transition-colors"
-        >
-          <item.icon className="text-gray-500" />
-          <span>{item.label}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    ))}
-  </SidebarMenu>
-));
-NavSection.displayName = "NavSection";
-
-const FriendsList = React.memo<{
-  friends: Friend[];
-  onFriendClick?: (friend: Friend) => void;
-  onShowMore?: () => void;
-}>(({ friends, onFriendClick, onShowMore }) => (
-  <SidebarMenu>
-    {friends.map((friend) => (
-      <SidebarMenuItem key={friend.id}>
-        <SidebarMenuButton
-          onClick={() => onFriendClick?.(friend)}
-          className="hover:bg-[#3a3a3a] text-gray-400 hover:text-white transition-colors"
-        >
-          <div className="relative">
-            <Avatar className="w-6 h-6 border-2 border-white">
-              <AvatarImage src={friend.avatar} alt={friend.name} />
-              <AvatarFallback className="bg-gray-600 text-white text-xs">
-                {friend.initials}
-              </AvatarFallback>
-            </Avatar>
-            {friend.status === "online" && (
-              <span className="absolute bottom-0 right-0 w-2 h-2 bg-green-500 rounded-full border border-[#2a2a2a]" />
-            )}
-          </div>
-          <span className="truncate">{friend.name}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    ))}
-    {onShowMore && (
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          onClick={onShowMore}
-          className="hover:bg-[#3a3a3a] text-gray-400 hover:text-white justify-center transition-colors"
-        >
-          <ChevronDown className="text-gray-500" />
-          <span className="group-data-[collapsible=icon]:hidden">Show More</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )}
-  </SidebarMenu>
-));
-FriendsList.displayName = "FriendsList";
-
-// Main Component
 export default function AppSidebar() {
-  const { isMobile, setOpen } = useSidebar();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { state } = useSidebar();
+  const { user: currentUser } = useAuth();
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
+  const [mutualFriends, setMutualFriends] = useState<MutualFriend[]>([]);
+  const [loadingFriends, setLoadingFriends] = useState(false);
+  const [showAllFriends, setShowAllFriends] = useState(false);
 
-  // Handlers
-  const handleMouseEnter = React.useCallback(() => {
-    if (!isMobile) setOpen(true);
-  }, [isMobile, setOpen]);
+  const isCollapsed = state === "collapsed";
 
-  const handleMouseLeave = React.useCallback(() => {
-    if (!isMobile) setOpen(false);
-  }, [isMobile, setOpen]);
-
-  const handleNavItemClick = React.useCallback((item: NavItem) => {
-    // Handle navigation here
-    console.log("Navigate to:", item.href);
+  // Load session user data
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const user = await getSessionUser();
+        setSessionUser(user);
+      } catch (err) {
+        console.error("Failed to load user:", err);
+      }
+    }
+    loadUser();
   }, []);
 
-  const handleFriendClick = React.useCallback((friend: Friend) => {
-    // Handle friend click here
-    console.log("Friend clicked:", friend.name);
-  }, []);
+  // Load mutual friends
+  useEffect(() => {
+    async function loadMutualFriends() {
+      if (!currentUser) return;
+      setLoadingFriends(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/users/mutual-friends`, {
+          credentials: "include",
+        });
+        if (res.ok) {
+          const friends = await res.json();
+          setMutualFriends(friends);
+        }
+      } catch (err) {
+        console.error("Failed to load mutual friends:", err);
+      } finally {
+        setLoadingFriends(false);
+      }
+    }
+    loadMutualFriends();
+  }, [currentUser]);
 
-  const handleShowMore = React.useCallback(() => {
-    // Handle show more friends
-    console.log("Show more friends");
-  }, []);
+  const handleNavClick = (href: string) => {
+    router.push(href);
+  };
+
+  const handleProfileClick = () => {
+    router.push("/profile");
+  };
+
+  const handleFriendClick = (friendId: number) => {
+    router.push(`/profile/${friendId}`);
+  };
+
+  const displayedFriends = showAllFriends ? mutualFriends : mutualFriends.slice(0, 4);
+  const hasMoreFriends = mutualFriends.length > 4;
+
+  // Get user display info
+  const userFirstName = sessionUser?.first_name || currentUser?.firstName || "";
+  const userLastName = sessionUser?.last_name || "";
+  const userNickname = sessionUser?.nickname || "";
+  const userAvatar = sessionUser?.avatar || "";
+  const avatarUrl = userAvatar ? `${API_BASE}${userAvatar}` : null;
 
   return (
     <Sidebar
       collapsible="icon"
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      className="bg-[#2a2a2a]"
+      className="border-r-4 border-r-border bg-secondary-background"
     >
-      {/* Header */}
-      <SidebarHeader className="border-b-0 p-4">
-        <div className="flex items-center justify-center">
-          {/* Add your logo/brand here */}
-          <div className="w-8 h-8 bg-[#ff8c42] rounded-base border-2 border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" />
-        </div>
-      </SidebarHeader>
-
-      {/* Content */}
-      <SidebarContent>
-        {/* Feeds Section - Highlighted */}
-        <SidebarGroup className="bg-[#ff8c42] border-2 border-black rounded-lg mx-2 mb-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
-          <SidebarGroupLabel className="text-black font-bold text-center justify-center">
-            Feeds
-          </SidebarGroupLabel>
+      <SidebarContent className="flex flex-col items-center py-4">
+        {/* Section 1: User Profile */}
+        <SidebarGroup className="w-full px-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={handleProfileClick}
+                tooltip={isCollapsed ? "Profile" : undefined}
+                className="w-full flex-col gap-2 h-auto py-3 border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+              >
+                <Avatar className="w-12 h-12 border-2 border-border bg-secondary-background">
+                  {avatarUrl ? (
+                    <AvatarImage src={avatarUrl} alt={`${userFirstName} ${userLastName}`} />
+                  ) : (
+                    <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                      {userFirstName[0]}{userLastName[0]}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+                {!isCollapsed && (
+                  <>
+                    <div className="text-center">
+                      <p className="font-heading text-foreground text-sm">
+                        {userFirstName} {userLastName}
+                      </p>
+                      <p className="text-xs text-foreground/70 font-base">
+                        @{userNickname || "username"}
+                      </p>
+                    </div>
+                  </>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
         </SidebarGroup>
 
-        {/* Main Navigation */}
-        <SidebarGroup className="border-b-0">
-          <NavSection items={MAIN_NAV_ITEMS} onItemClick={handleNavItemClick} />
+        {/* Section 2: Navigation Pages */}
+        <SidebarGroup className="w-full px-2 flex-1">
+          <SidebarMenu>
+            {NAV_ITEMS.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    onClick={() => handleNavClick(item.href)}
+                    isActive={isActive}
+                    tooltip={isCollapsed ? item.label : undefined}
+                    className="w-full justify-start border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all data-[active=true]:bg-main data-[active=true]:text-main-foreground"
+                  >
+                    <item.icon className="size-5" />
+                    {!isCollapsed && (
+                      <span className="font-base text-foreground">{item.label}</span>
+                    )}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
         </SidebarGroup>
 
-        {/* Friends Section */}
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-gray-400 font-bold uppercase text-xs tracking-wider">
-            Friends
-          </SidebarGroupLabel>
-          <FriendsList
-            friends={MOCK_FRIENDS}
-            onFriendClick={handleFriendClick}
-            onShowMore={handleShowMore}
-          />
+        {/* Section 3: Mutual Friends */}
+        <SidebarGroup className="w-full px-2">
+          {!isCollapsed && (
+            <div className="mb-2 px-2">
+              <p className="text-xs font-heading text-foreground/70 uppercase tracking-wider">
+                Friends
+              </p>
+            </div>
+          )}
+          <SidebarMenu>
+            {loadingFriends ? (
+              <SidebarMenuItem>
+                <div className="w-full flex items-center justify-center py-2">
+                  <p className="text-xs text-foreground/50">Loading...</p>
+                </div>
+              </SidebarMenuItem>
+            ) : displayedFriends.length === 0 ? (
+              !isCollapsed && (
+                <SidebarMenuItem>
+                  <div className="w-full flex items-center justify-center py-2">
+                    <p className="text-xs text-foreground/50">No friends yet</p>
+                  </div>
+                </SidebarMenuItem>
+              )
+            ) : (
+              <>
+                {displayedFriends.map((friend: MutualFriend) => {
+                  const friendAvatarUrl = friend.avatarPath
+                    ? `${API_BASE}${friend.avatarPath}`
+                    : null;
+                  return (
+                    <SidebarMenuItem key={friend.id}>
+                      <SidebarMenuButton
+                        onClick={() => handleFriendClick(friend.id)}
+                        tooltip={isCollapsed ? `${friend.firstName} ${friend.lastName}` : undefined}
+                        className="w-full justify-start gap-2 border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+                      >
+                        <div className="w-8 h-8 rounded-full border-2 border-border bg-secondary-background overflow-hidden flex items-center justify-center flex-shrink-0">
+                          {friendAvatarUrl ? (
+                            <img
+                              src={friendAvatarUrl}
+                              alt={`${friend.firstName} ${friend.lastName}`}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-xs font-heading text-foreground">
+                              {friend.firstName[0]}{friend.lastName[0]}
+                            </span>
+                          )}
+                        </div>
+                        {!isCollapsed && (
+                          <span className="font-base text-foreground text-sm truncate">
+                            {friend.firstName} {friend.lastName}
+                          </span>
+                        )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+                {hasMoreFriends && !isCollapsed && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setShowAllFriends(!showAllFriends)}
+                      className="w-full justify-center border-2 border-border bg-secondary-background hover:bg-background rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+                    >
+                      <ChevronDown
+                        className={`size-4 transition-transform ${
+                          showAllFriends ? "rotate-180" : ""
+                        }`}
+                      />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+              </>
+            )}
+          </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-
-      {/* Footer */}
-      <SidebarFooter className="border-t-0">
-        <NavSection items={SETTINGS_NAV_ITEMS} onItemClick={handleNavItemClick} />
-      </SidebarFooter>
-
-      <SidebarRail />
     </Sidebar>
   );
 }

@@ -66,6 +66,8 @@ func main() {
 	// PROFILE ROUTE (NEW - was missing!)
 	// ========================================================================
 	router.HandleFunc("/api/users/profile/", controllers.GetUserProfileHandler(dbConn))
+	// Update current user's profile (no ID in path)
+	router.HandleFunc("/api/users/profile", controllers.UpdateProfileHandler(dbConn))
 	// instead of /api/users/{id}/privacy/
 	// main.go
 	router.HandleFunc("/api/users/privacy", controllers.TogglePrivacyHandler(dbConn))
@@ -122,6 +124,10 @@ func main() {
 		case len(parts) == 2 && parts[1] == "pending" && r.Method == http.MethodGet:
 			controllers.ListPendingRequestsHandler(dbConn)(w, r)
 
+		// GET /api/users/mutual-friends
+		case len(parts) == 1 && parts[0] == "mutual-friends" && r.Method == http.MethodGet:
+			controllers.GetMutualFriendsHandler(dbConn)(w, r)
+
 		// GET /api/users (list all users)
 		case len(parts) == 1 && parts[0] == "" && r.Method == http.MethodGet:
 			authHandler.HandleGetUsers(w, r)
@@ -132,7 +138,6 @@ func main() {
 			http.NotFound(w, r)
 		}
 	})
-
 
 	c := cors.New(cors.Options{
 
@@ -238,30 +243,27 @@ func main() {
 		req.Host = frontendURL.Host
 	}
 
-
 	//following system
 	// router.HandleFunc("/api/follows", nil)
 	// router.HandleFunc("/api/follows", nil)
 	// router.HandleFunc("/api/follows", nil)
 
-
 	// Use specific handlers
-// router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
-//     path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
-//     parts := strings.Split(strings.Trim(path, "/"), "/")
+	// router.HandleFunc("/api/follows/", func(w http.ResponseWriter, r *http.Request) {
+	//     path := strings.TrimPrefix(r.URL.Path, "/api/follows/")
+	//     parts := strings.Split(strings.Trim(path, "/"), "/")
 
-//     switch {
-//     case len(parts) == 1 && r.Method == http.MethodPost:
-//         controllers.FollowUserHandler(dbConn)(w, r)
-//     case len(parts) == 1 && r.Method == http.MethodDelete:
-//         controllers.UnfollowHandler(dbConn)(w, r)
-//     case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
-//         controllers.RespondToFollowHandler(dbConn)(w, r)
-//     default:
-//         http.NotFound(w, r)
-//     }
-// })
-
+	//     switch {
+	//     case len(parts) == 1 && r.Method == http.MethodPost:
+	//         controllers.FollowUserHandler(dbConn)(w, r)
+	//     case len(parts) == 1 && r.Method == http.MethodDelete:
+	//         controllers.UnfollowHandler(dbConn)(w, r)
+	//     case len(parts) == 2 && parts[1] == "respond" && r.Method == http.MethodPost:
+	//         controllers.RespondToFollowHandler(dbConn)(w, r)
+	//     default:
+	//         http.NotFound(w, r)
+	//     }
+	// })
 
 	// Group routes
 	router.HandleFunc("/api/groups", func(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +333,6 @@ func main() {
 		// If not messages, members, or events, return 404
 		http.NotFound(w, r)
 	})
-
 
 	// WebSocket route
 	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {

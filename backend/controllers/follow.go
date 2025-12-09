@@ -338,3 +338,33 @@ func ListPendingRequestsHandler(db *sql.DB) http.HandlerFunc {
 		json.NewEncoder(w).Encode(users)
 	}
 }
+
+// GetMutualFriendsHandler: GET /api/users/mutual-friends
+func GetMutualFriendsHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		currentUserId, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		// GetMutualFollowers is in models package (private_message.go)
+		users, err := models.GetMutualFollowers(db, currentUserId)
+		if err != nil {
+			log.Printf("GetMutualFriendsHandler: failed to get mutual friends for user %d: %v", currentUserId, err)
+			http.Error(w, "Failed to fetch mutual friends", http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if users == nil {
+			users = []models.User{}
+		}
+		json.NewEncoder(w).Encode(users)
+	}
+}

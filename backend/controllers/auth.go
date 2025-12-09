@@ -5,13 +5,30 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"social-network-backend/backend/models"
 	"social-network-backend/backend/pkg/db/session"
 	"strings"
+	"time"
 )
 
 type AuthHandler struct {
 	DB *sql.DB
+}
+
+// ValidationError represents a field validation error
+type ValidationError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+// jsonValidationError sends a JSON response with validation errors
+func jsonValidationError(w http.ResponseWriter, errors []ValidationError) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"errors": errors,
+	})
 }
 
 func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
@@ -36,34 +53,124 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if input.Email == "" || input.Password == "" || input.FirstName == "" || input.LastName == "" || input.DateOfBirth == "" {
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+	// Trim whitespace from text fields
+	firstName := strings.TrimSpace(input.FirstName)
+	lastName := strings.TrimSpace(input.LastName)
+	nickname := strings.TrimSpace(input.Nickname)
+	email := strings.TrimSpace(input.Email)
+	password := input.Password // Do not trim password
+	dateOfBirth := strings.TrimSpace(input.DateOfBirth)
+
+	var validationErrors []ValidationError
+
+	// Compile regex patterns
+	validNick := regexp.MustCompile(`^[A-Za-z0-9._-]{2,24}$`)
+	validEmail := regexp.MustCompile(`^[\w@]+@[A-Za-z]+(?:\.[A-Za-z]+)+$`)
+
+	// First name validation
+	if firstName == "" {
+		validationErrors = append(validationErrors, ValidationError{"firstName", "First name is required"})
+	} else if len(firstName) > 50 {
+		validationErrors = append(validationErrors, ValidationError{"firstName", "First name cannot exceed 50 characters"})
+	}
+
+	// Last name validation
+	if lastName == "" {
+		validationErrors = append(validationErrors, ValidationError{"lastName", "Last name is required"})
+	} else if len(lastName) > 50 {
+		validationErrors = append(validationErrors, ValidationError{"lastName", "Last name cannot exceed 50 characters"})
+	}
+
+	// Nickname validation (optional but if provided, must be valid)
+	if nickname != "" {
+		if len(nickname) > 24 {
+			validationErrors = append(validationErrors, ValidationError{"nickname", "Nickname cannot exceed 24 characters"})
+		} else if !validNick.MatchString(nickname) {
+			validationErrors = append(validationErrors, ValidationError{"nickname", "Nickname must be 2–24 characters (letters, numbers, ., _, -)"})
+		}
+	}
+
+	// Email validation
+	if email == "" {
+		validationErrors = append(validationErrors, ValidationError{"email", "Email is required"})
+	} else if !validEmail.MatchString(email) {
+		validationErrors = append(validationErrors, ValidationError{"email", "Please enter a valid email address"})
+	}
+
+	// Date of birth and age validation
+	if dateOfBirth == "" {
+		validationErrors = append(validationErrors, ValidationError{"dateOfBirth", "Date of birth is required"})
+	} else {
+		// Parse date of birth and calculate age
+		dob, err := time.Parse("2006-01-02", dateOfBirth)
+		if err != nil {
+			validationErrors = append(validationErrors, ValidationError{"dateOfBirth", "Please enter a valid date (YYYY-MM-DD)"})
+		} else {
+			now := time.Now()
+			age := now.Year() - dob.Year()
+			// Adjust age if birthday hasn't occurred this year
+			if now.YearDay() < dob.YearDay() {
+				age--
+			}
+			if age < 13 || age > 120 {
+				validationErrors = append(validationErrors, ValidationError{"dateOfBirth", "You must be between 13 and 120 years old"})
+			}
+		}
+	}
+
+	// Password validation
+	if password == "" {
+		validationErrors = append(validationErrors, ValidationError{"password", "Password is required"})
+	} else {
+		if len(password) < 8 {
+			validationErrors = append(validationErrors, ValidationError{"password", "Password must be at least 8 characters long"})
+		}
+		if regexp.MustCompile(`\s`).MatchString(password) {
+			validationErrors = append(validationErrors, ValidationError{"password", "Password must not contain spaces"})
+		}
+		if !regexp.MustCompile(`[A-Z]`).MatchString(password) {
+			validationErrors = append(validationErrors, ValidationError{"password", "Password must contain at least one uppercase letter"})
+		}
+		if !regexp.MustCompile(`[a-z]`).MatchString(password) {
+			validationErrors = append(validationErrors, ValidationError{"password", "Password must contain at least one lowercase letter"})
+		}
+		if !regexp.MustCompile(`[0-9]`).MatchString(password) {
+			validationErrors = append(validationErrors, ValidationError{"password", "Password must contain at least one number"})
+		}
+	}
+
+	// Return validation errors if any
+	if len(validationErrors) > 0 {
+		jsonValidationError(w, validationErrors)
 		return
 	}
 
-	var nickname *string
-	var aboutMe *string
-	var avatarPath *string
+	// Prepare nullable fields
+	var nicknamePtr *string
+	var aboutMePtr *string
+	var avatarPathPtr *string
 
-	if input.Nickname != "" {
-		nickname = &input.Nickname
+	if nickname != "" {
+		nicknamePtr = &nickname
 	}
-	if input.AboutMe != "" {
-		aboutMe = &input.AboutMe
+	if strings.TrimSpace(input.AboutMe) != "" {
+		aboutMe := strings.TrimSpace(input.AboutMe)
+		aboutMePtr = &aboutMe
 	}
-	if input.AvatarPath != "" {
-		avatarPath = &input.AvatarPath
+	if strings.TrimSpace(input.AvatarPath) != "" {
+		avatarPath := strings.TrimSpace(input.AvatarPath)
+		avatarPathPtr = &avatarPath
 	}
 
 	newUser := &models.User{
-		Email:        input.Email,
-		PasswordHash: input.Password,
-		FirstName:    input.FirstName,
-		LastName:     input.LastName,
-		DateOfBirth:  input.DateOfBirth,
-		Nickname:     nickname,
-		AboutMe:      aboutMe,
-		AvatarPath:   avatarPath,
+		Email:        email,
+		PasswordHash: password,
+		FirstName:    firstName,
+		LastName:     lastName,
+		DateOfBirth:  dateOfBirth,
+		Nickname:     nicknamePtr,
+		AboutMe:      aboutMePtr,
+		AvatarPath:   avatarPathPtr,
 		IsPublic:     true,
 	}
 
@@ -84,43 +191,45 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func CheckNicknameHandler(db *sql.DB) http.HandlerFunc {
-  return func(w http.ResponseWriter, r *http.Request) {
-    // 1. Only allow GET or POST
-    if r.Method != http.MethodGet && r.Method != http.MethodPost {
-      http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-      return
-    }
+	return func(w http.ResponseWriter, r *http.Request) {
+		// 1. Only allow GET or POST
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 
-    var nickname string
-    if r.Method == http.MethodGet {
-      // GET /api/users/check-nickname?nickname=Abdulla
-      nickname = strings.TrimSpace(r.URL.Query().Get("nickname"))
-    } else {
-      // POST body: { "nickname": "Abdulla" }
-      var body struct{ Nickname string `json:"nickname"` }
-      if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-        http.Error(w, "Invalid request body", http.StatusBadRequest)
-        return
-      }
-      nickname = strings.TrimSpace(body.Nickname)
-    }
+		var nickname string
+		if r.Method == http.MethodGet {
+			// GET /api/users/check-nickname?nickname=Abdulla
+			nickname = strings.TrimSpace(r.URL.Query().Get("nickname"))
+		} else {
+			// POST body: { "nickname": "Abdulla" }
+			var body struct {
+				Nickname string `json:"nickname"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(w, "Invalid request body", http.StatusBadRequest)
+				return
+			}
+			nickname = strings.TrimSpace(body.Nickname)
+		}
 
-    if nickname == "" {
-      http.Error(w, "Nickname required", http.StatusBadRequest)
-      return
-    }
+		if nickname == "" {
+			http.Error(w, "Nickname required", http.StatusBadRequest)
+			return
+		}
 
-    available, err := models.IsNicknameAvailable(db, nickname)
-    if err != nil {
-      http.Error(w, "Server error", http.StatusInternalServerError)
-      return
-    }
+		available, err := models.IsNicknameAvailable(db, nickname)
+		if err != nil {
+			http.Error(w, "Server error", http.StatusInternalServerError)
+			return
+		}
 
-    w.Header().Set("Content-Type", "application/json")
-    json.NewEncoder(w).Encode(map[string]any{
-      "available": available,
-    })
-  }
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"available": available,
+		})
+	}
 }
 
 func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {

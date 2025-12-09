@@ -28,13 +28,20 @@ export async function loginUser(credentials: Credentials): Promise<ApiResponse> 
       body: JSON.stringify(credentials),
     });
 
-    const data = await response.json();
-
-    if(!response.ok){
-      throw new Error(data.message || "Login failed due to network or server error.")
+    if (!response.ok) {
+      try {
+        const errorData = await response.json();
+        if (errorData.message) {
+          throw new Error(errorData.message);
+        }
+      } catch {
+        // If JSON parsing fails, continue to status-based error
+      }
+      handleApiError(response, 'Login failed due to network or server error.');
     }
 
-    return data
+    const data = await response.json();
+    return data;
 }
 
 export async function logoutUser(): Promise<ApiResponse> {
@@ -59,6 +66,11 @@ export async function logoutUser(): Promise<ApiResponse> {
 }
 
 
+export interface ValidationError {
+  field: string;
+  message: string;
+}
+
 export async function registerUser(userData: RegistrationData): Promise<ApiResponse> {
   const url = 'http://localhost:8082/api/register';
 
@@ -74,6 +86,13 @@ export async function registerUser(userData: RegistrationData): Promise<ApiRespo
   const data = await response.json();
 
   if (!response.ok) {
+    // Handle new validation error format
+    if (data.errors && Array.isArray(data.errors)) {
+      // Combine all validation errors into a single message
+      const errorMessages = data.errors.map((err: ValidationError) => err.message).join('. ');
+      throw new Error(errorMessages);
+    }
+    // Fallback to old format
     throw new Error(data.message || 'Registration failed due to server error.');
   }
 
@@ -91,6 +110,52 @@ export interface SessionUser {
   date_of_birth?: string;
 }
 
+/**
+ * Enhanced error handling for API responses
+ */
+function handleApiError(response: Response, defaultMessage: string): never {
+  let errorMessage = defaultMessage;
+  
+  try {
+    // Try to parse error response
+    if (response.headers.get('content-type')?.includes('application/json')) {
+      // Response might be JSON, but we need to handle it carefully
+      // We'll handle JSON parsing in the calling function
+    }
+  } catch {
+    // If parsing fails, use status-based messages
+  }
+
+  // Provide user-friendly error messages based on status codes
+  switch (response.status) {
+    case 400:
+      errorMessage = 'Invalid request. Please check your input.';
+      break;
+    case 401:
+      errorMessage = 'Not authenticated. Please log in.';
+      break;
+    case 403:
+      errorMessage = 'Access denied. You don\'t have permission.';
+      break;
+    case 404:
+      errorMessage = 'Resource not found.';
+      break;
+    case 409:
+      errorMessage = 'Conflict. This resource already exists.';
+      break;
+    case 500:
+      errorMessage = 'Server error. Please try again later.';
+      break;
+    case 503:
+      errorMessage = 'Service unavailable. Please try again later.';
+      break;
+    default:
+      errorMessage = `Request failed with status ${response.status}`;
+  }
+
+  throw new Error(errorMessage);
+}
+
 export async function getSessionUser(): Promise<SessionUser> {
   const url = 'http://localhost:8082/api/session';
 
@@ -100,11 +165,21 @@ export async function getSessionUser(): Promise<SessionUser> {
   });
 
   if (!response.ok) {
-    throw new Error('Not authenticated');
+    // Try to get error message from response
+    try {
+      const errorData = await response.json();
+      if (errorData.message) {
+        throw new Error(errorData.message);
+      }
+    } catch {
+      // If JSON parsing fails, use status-based error
+    }
+    handleApiError(response, 'Not authenticated');
   }
 
   const data = await response.json();
-  return data.user;
+  // Handle both response formats: { user: {...} } or direct user object
+  return data.user || data;
 }
 
 // Check if nickname is available
@@ -117,7 +192,15 @@ export async function checkNickname(nickname: string): Promise<boolean> {
   });
 
   if (!response.ok) {
-    throw new Error('Failed to check nickname');
+    try {
+      const errorData = await response.json();
+      if (errorData.message) {
+        throw new Error(errorData.message);
+      }
+    } catch {
+      // If JSON parsing fails, continue to status-based error
+    }
+    handleApiError(response, 'Failed to check nickname');
   }
 
   const data = await response.json();

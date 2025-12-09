@@ -9,6 +9,7 @@ import { getSessionUser, type SessionUser } from '@/lib/api/auth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
+import ProtectedRoute from '@/components/ProtectedRoute';
 
 // Combined chat type for unified display
 type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
@@ -490,7 +491,8 @@ export default function ChatsPage() {
   });
 
   return (
-    <div className="h-screen overflow-hidden bg-background">
+    <ProtectedRoute>
+      <div className="h-screen overflow-hidden bg-background">
       {/* Three-Panel Resizable Layout */}
       <PanelGroup direction="horizontal" className="h-full">
 
@@ -1223,6 +1225,7 @@ export default function ChatsPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </ProtectedRoute>
   );
 }
 

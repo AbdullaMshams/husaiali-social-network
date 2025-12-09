@@ -101,7 +101,7 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 			// Hide personal information
 			resp.Profile.AboutMe = nil
 			resp.Profile.Email = "" // Never expose email to non-owners anyway
-			
+
 			// Hide social stats for private accounts
 			resp.Profile.FollowersCount = 0
 			resp.Profile.FollowingCount = 0
@@ -121,5 +121,142 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 			log.Printf("Error encoding profile response: %v", err)
 			http.Error(w, "Internal server error", http.StatusInternalServerError)
 		}
+	}
+}
+
+// UpdateProfileHandler updates user profile information
+func UpdateProfileHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		if r.Method != http.MethodPatch {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Get current user from session
+		currentUserID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		var input struct {
+			FirstName       *string `json:"firstName"`
+			LastName        *string `json:"lastName"`
+			Nickname        *string `json:"nickname"`
+			AboutMe         *string `json:"aboutMe"`
+			CurrentPassword *string `json:"currentPassword"`
+			NewPassword     *string `json:"newPassword"`
+		}
+
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+			http.Error(w, "Invalid request body", http.StatusBadRequest)
+			return
+		}
+
+		// Get current user to verify password if changing password
+		currentUser, err := models.GetUserByID(db, currentUserID)
+		if err != nil {
+			http.Error(w, "User not found", http.StatusNotFound)
+			return
+		}
+
+		// If changing password, verify current password
+		if input.NewPassword != nil && *input.NewPassword != "" {
+			if input.CurrentPassword == nil || *input.CurrentPassword == "" {
+				http.Error(w, "Current password is required", http.StatusBadRequest)
+				return
+			}
+			if !currentUser.CheckPassword(*input.CurrentPassword) {
+				http.Error(w, "Invalid current password", http.StatusUnauthorized)
+				return
+			}
+			// Hash new password
+			hashedPassword, err := models.HashPassword(*input.NewPassword)
+			if err != nil {
+				http.Error(w, "Failed to hash password", http.StatusInternalServerError)
+				return
+			}
+			// Update password
+			_, err = db.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, hashedPassword, currentUserID)
+			if err != nil {
+				log.Printf("Error updating password: %v", err)
+				http.Error(w, "Failed to update password", http.StatusInternalServerError)
+				return
+			}
+		}
+
+		// Build update query dynamically
+		var updates []string
+		var args []interface{}
+
+		if input.FirstName != nil {
+			updates = append(updates, "first_name = ?")
+			args = append(args, strings.TrimSpace(*input.FirstName))
+		}
+		if input.LastName != nil {
+			updates = append(updates, "last_name = ?")
+			args = append(args, strings.TrimSpace(*input.LastName))
+		}
+		if input.Nickname != nil {
+			nickname := strings.TrimSpace(*input.Nickname)
+			if nickname == "" {
+				// Set to NULL if empty
+				updates = append(updates, "nickname = NULL")
+			} else {
+				// Check if nickname is available (if different from current)
+				currentNickname := ""
+				if currentUser.Nickname != nil {
+					currentNickname = *currentUser.Nickname
+				}
+				if nickname != currentNickname {
+					available, err := models.IsNicknameAvailable(db, nickname)
+					if err != nil {
+						http.Error(w, "Failed to check nickname availability", http.StatusInternalServerError)
+						return
+					}
+					if !available {
+						http.Error(w, "Nickname is already taken", http.StatusConflict)
+						return
+					}
+				}
+				updates = append(updates, "nickname = ?")
+				args = append(args, nickname)
+			}
+		}
+		if input.AboutMe != nil {
+			aboutMe := strings.TrimSpace(*input.AboutMe)
+			if aboutMe == "" {
+				updates = append(updates, "about_me = NULL")
+			} else {
+				updates = append(updates, "about_me = ?")
+				args = append(args, aboutMe)
+			}
+		}
+
+		// Execute update if there are fields to update
+		if len(updates) > 0 {
+			args = append(args, currentUserID)
+			query := "UPDATE users SET " + strings.Join(updates, ", ") + " WHERE id = ?"
+			_, err = db.Exec(query, args...)
+			if err != nil {
+				log.Printf("Error updating profile: %v", err)
+				http.Error(w, "Failed to update profile", http.StatusInternalServerError)
+				return
+			}
+		}
+
+		// Return updated profile
+		updatedUser, err := models.GetUserProfileByID(db, currentUserID)
+		if err != nil {
+			http.Error(w, "Failed to fetch updated profile", http.StatusInternalServerError)
+			return
+		}
+
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"message": "Profile updated successfully",
+			"profile": updatedUser,
+		})
 	}
 }

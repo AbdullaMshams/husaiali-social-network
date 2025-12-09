@@ -1,7 +1,17 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
+import { format } from 'date-fns';
+import { Calendar as CalendarIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
 interface RegisterStep1Props {
   formData: any;
@@ -16,6 +26,70 @@ export default function RegisterStep1({
   updateField,
   disabled,
 }: RegisterStep1Props) {
+  // Use ref to track if update is from user interaction to prevent infinite loops
+  const isUserUpdate = useRef(false);
+  const lastFormDataValue = useRef<string>(formData.dateOfBirth || '');
+
+  // Date state for the date picker
+  const [date, setDate] = useState<Date | undefined>(() => {
+    if (formData.dateOfBirth) {
+      const parsedDate = new Date(formData.dateOfBirth);
+      return !isNaN(parsedDate.getTime()) ? parsedDate : undefined;
+    }
+    return undefined;
+  });
+
+  // Update formData when date changes (user selects a date)
+  useEffect(() => {
+    if (isUserUpdate.current && date) {
+      // Format date as YYYY-MM-DD for backend
+      const formattedDate = format(date, 'yyyy-MM-dd');
+      if (formattedDate !== lastFormDataValue.current) {
+        updateField('dateOfBirth', formattedDate);
+        lastFormDataValue.current = formattedDate;
+      }
+      isUserUpdate.current = false;
+    } else if (isUserUpdate.current && !date) {
+      // User cleared the date
+      if (lastFormDataValue.current !== '') {
+        updateField('dateOfBirth', '');
+        lastFormDataValue.current = '';
+      }
+      isUserUpdate.current = false;
+    }
+  }, [date, updateField]);
+
+  // Sync date state when formData.dateOfBirth changes externally (only if not from user update)
+  useEffect(() => {
+    // Skip if this is a user-initiated update
+    if (isUserUpdate.current) {
+      return;
+    }
+
+    // Only update if formData actually changed
+    if (formData.dateOfBirth !== lastFormDataValue.current) {
+      if (formData.dateOfBirth) {
+        const parsedDate = new Date(formData.dateOfBirth);
+        if (!isNaN(parsedDate.getTime())) {
+          const formattedDate = format(parsedDate, 'yyyy-MM-dd');
+          if (formattedDate === formData.dateOfBirth) {
+            setDate(parsedDate);
+            lastFormDataValue.current = formData.dateOfBirth;
+          }
+        }
+      } else {
+        setDate(undefined);
+        lastFormDataValue.current = '';
+      }
+    }
+  }, [formData.dateOfBirth]);
+
+  // Handler for date selection
+  const handleDateSelect = (selectedDate: Date | undefined) => {
+    isUserUpdate.current = true;
+    setDate(selectedDate);
+  };
+
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-heading text-foreground">Create Your Account</h2>
@@ -128,18 +202,36 @@ export default function RegisterStep1({
         <Label htmlFor="dateOfBirth" className="font-heading text-foreground">
           Date of Birth *
         </Label>
-        <Input
-          id="dateOfBirth"
-          type="date"
-          value={formData.dateOfBirth}
-          onChange={(e) => updateField('dateOfBirth', e.target.value)}
-          disabled={disabled}
-          className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
-            errors.dateOfBirth ? 'border-red-500 focus:ring-red-500' : 'border-border focus:ring-main'
-          }`}
-          aria-label="Date of birth"
-          aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
-        />
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="noShadow"
+              disabled={disabled}
+              className={`w-full justify-start text-left font-base border-2 rounded-base bg-background px-3 py-2 ${
+                errors.dateOfBirth
+                  ? 'border-red-500 focus:ring-red-500'
+                  : 'border-border focus:ring-main'
+              }`}
+              aria-label="Date of birth"
+              aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
+            >
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {date ? format(date, 'PPP') : <span>Pick a date</span>}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto border-0! p-0">
+            <Calendar
+              mode="single"
+              selected={date}
+              onSelect={handleDateSelect}
+              initialFocus
+              disabled={disabled}
+              captionLayout="dropdown"
+              fromYear={1900}
+              toYear={new Date().getFullYear()}
+            />
+          </PopoverContent>
+        </Popover>
         {errors.dateOfBirth && (
           <p id="dateOfBirth-error" className="text-xs text-red-600 font-base">
             {errors.dateOfBirth}

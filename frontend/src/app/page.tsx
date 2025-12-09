@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/AppSidebar';
 import { Card, CardContent } from '@/components/ui/card';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import Link from 'next/link';
 
 type Post = {
@@ -68,7 +69,8 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 p-8">
+    <ProtectedRoute>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 p-8">
       <main className="text-center text-white">
         <h1 className="text-6xl font-bold mb-4">Social Network</h1>
         <p className="text-2xl mb-8 opacity-90">Connect with friends and join groups!</p>
@@ -225,5 +227,6 @@ export default function HomePage() {
     </SidebarProvider>
       </main>
     </div>
+    </ProtectedRoute>
   );
 }

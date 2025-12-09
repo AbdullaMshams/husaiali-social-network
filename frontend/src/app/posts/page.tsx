@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import ProtectedRoute from '@/components/ProtectedRoute';
 
 type Post = {
   id: number;
@@ -195,17 +196,14 @@ export default function PostsPage() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-border"></div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+  return (
+    <ProtectedRoute>
+      {isLoading ? (
+        <div className="min-h-screen flex items-center justify-center bg-background">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-border"></div>
+        </div>
+      ) : !user ? (
+        <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full p-8 bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
           <h1 className="text-3xl font-heading text-foreground mb-4">Posts</h1>
           <p className="text-foreground/80 font-base mb-6">
@@ -219,12 +217,9 @@ export default function PostsPage() {
           </a>
         </div>
       </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+      ) : (
+        <div className="min-h-screen bg-background p-6">
+          <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-4xl font-heading text-foreground">Posts</h1>
@@ -547,7 +542,9 @@ export default function PostsPage() {
           })}
         </ul>
       )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </ProtectedRoute>
   );
 }

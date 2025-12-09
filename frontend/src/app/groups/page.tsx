@@ -10,6 +10,7 @@ import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { CheckCircle2, XCircle, ChevronsUpDown, Check, Search } from 'lucide-react';
+import ProtectedRoute from '@/components/ProtectedRoute';
 
 export default function GroupsPage() {
   // Load current user from localStorage (read-only)
@@ -218,7 +219,8 @@ const currentUserId = user?.id;
   };
 
   return (
-    <div className="min-h-screen bg-background p-8">
+    <ProtectedRoute>
+      <div className="min-h-screen bg-background p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
         <div className="flex justify-between items-center mb-8">
@@ -580,5 +582,6 @@ const currentUserId = user?.id;
 
       </div>
     </div>
+    </ProtectedRoute>
   );
 }

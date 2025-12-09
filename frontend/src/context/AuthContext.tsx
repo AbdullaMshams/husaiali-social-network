@@ -27,7 +27,15 @@ async function fetchCurrentUser(): Promise<User | null> {
     
     if (response.status === 200) {
         // Success: The backend sent the user data.
-        return response.json();
+        const data = await response.json();
+        // Handle both response formats: { user: {...} } or direct user object
+        const userData = data.user || data;
+        // Map to our User interface format
+        return {
+          id: userData.id || userData.user_id,
+          email: userData.email,
+          firstName: userData.first_name || userData.firstName,
+        };
     }
     // Failure (401 Unauthorized, 500, etc.): User is not logged in.
     return null; 

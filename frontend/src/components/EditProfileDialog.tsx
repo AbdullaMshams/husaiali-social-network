@@ -1,0 +1,254 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Eye, EyeOff } from 'lucide-react';
+
+interface EditProfileDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  profile: {
+    firstName: string;
+    lastName: string;
+    nickname?: string | null;
+    aboutMe?: string | null;
+    email: string;
+  };
+  onUpdate: () => void;
+}
+
+const API_BASE = "http://localhost:8082";
+
+export default function EditProfileDialog({ open, onOpenChange, profile, onUpdate }: EditProfileDialogProps) {
+  const [firstName, setFirstName] = useState(profile.firstName);
+  const [lastName, setLastName] = useState(profile.lastName);
+  const [nickname, setNickname] = useState(profile.nickname || '');
+  const [aboutMe, setAboutMe] = useState(profile.aboutMe || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Reset form when dialog opens/closes or profile changes
+  useEffect(() => {
+    if (open) {
+      setFirstName(profile.firstName);
+      setLastName(profile.lastName);
+      setNickname(profile.nickname || '');
+      setAboutMe(profile.aboutMe || '');
+      setCurrentPassword('');
+      setNewPassword('');
+      setError(null);
+    }
+  }, [open, profile]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const updateData: any = {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      };
+
+      if (nickname.trim() !== (profile.nickname || '')) {
+        updateData.nickname = nickname.trim() || null;
+      }
+
+      if (aboutMe.trim() !== (profile.aboutMe || '')) {
+        updateData.aboutMe = aboutMe.trim() || null;
+      }
+
+      if (newPassword) {
+        updateData.currentPassword = currentPassword;
+        updateData.newPassword = newPassword;
+      }
+
+      const res = await fetch(`${API_BASE}/api/users/profile`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(updateData),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to update profile');
+      }
+
+      onUpdate();
+      onOpenChange(false);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-4 border-border bg-secondary-background">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-heading text-foreground">Edit Profile</DialogTitle>
+          <DialogDescription className="text-foreground/70 font-base">
+            Update your profile information. Leave password fields empty if you don't want to change it.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="p-3 bg-red-100 border-2 border-red-500 rounded-base">
+              <p className="text-sm font-base text-red-700">{error}</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName" className="font-heading text-foreground">
+                First Name
+              </Label>
+              <Input
+                id="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                required
+                className="border-2 border-border bg-background"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="lastName" className="font-heading text-foreground">
+                Last Name
+              </Label>
+              <Input
+                id="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                required
+                className="border-2 border-border bg-background"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="nickname" className="font-heading text-foreground">
+              Nickname (optional)
+            </Label>
+            <Input
+              id="nickname"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="username"
+              className="border-2 border-border bg-background"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="aboutMe" className="font-heading text-foreground">
+              About Me
+            </Label>
+            <textarea
+              id="aboutMe"
+              value={aboutMe}
+              onChange={(e) => setAboutMe(e.target.value)}
+              rows={4}
+              className="flex w-full rounded-base border-2 border-border bg-background px-3 py-2 text-sm font-base text-foreground placeholder:text-foreground/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2"
+              placeholder="Tell us about yourself..."
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email" className="font-heading text-foreground">
+              Email (cannot be changed)
+            </Label>
+            <Input
+              id="email"
+              value={profile.email}
+              disabled
+              className="border-2 border-border bg-secondary-background opacity-50"
+            />
+          </div>
+
+          <div className="border-t-2 border-border pt-4 space-y-4">
+            <h3 className="text-lg font-heading text-foreground">Change Password</h3>
+
+            <div className="space-y-2">
+              <Label htmlFor="currentPassword" className="font-heading text-foreground">
+                Current Password
+              </Label>
+              <div className="relative">
+                <Input
+                  id="currentPassword"
+                  type={showCurrentPassword ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  className="border-2 border-border bg-background pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/70 hover:text-foreground"
+                >
+                  {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="newPassword" className="font-heading text-foreground">
+                New Password
+              </Label>
+              <div className="relative">
+                <Input
+                  id="newPassword"
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (leave empty to keep current)"
+                  className="border-2 border-border bg-background pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/70 hover:text-foreground"
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-foreground/60">
+                {newPassword && 'Password must be at least 8 characters with uppercase, lowercase, and number'}
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="neutral"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="default"
+              disabled={loading}
+            >
+              {loading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
