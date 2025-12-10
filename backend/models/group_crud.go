@@ -15,6 +15,7 @@ type Group struct {
 	CreatedAt   string         `json:"created_at"`
 	MemberCount int            `json:"member_count"`
 	CoverImage  sql.NullString `json:"-"`
+	LogoImage   sql.NullString `json:"-"`
 }
 
 // MarshalJSON customizes JSON serialization for Group
@@ -23,19 +24,21 @@ func (g Group) MarshalJSON() ([]byte, error) {
 	return json.Marshal(&struct {
 		*Alias
 		CoverImage string `json:"cover_image"`
+		LogoImage  string `json:"logo_image"`
 	}{
 		Alias:      (*Alias)(&g),
 		CoverImage: g.CoverImage.String,
+		LogoImage:  g.LogoImage.String,
 	})
 }
 
 // CreateGroup inserts a new group into the database
-func CreateGroup(db *sql.DB, ownerID int, title, description, coverImage string) (int64, error) {
+func CreateGroup(db *sql.DB, ownerID int, title, description, coverImage, logoImage string) (int64, error) {
 	query := `
-		INSERT INTO groups (owner_id, title, description, cover_image, created_at)
-VALUES (?, ?, ?, ?, datetime('now'))
+		INSERT INTO groups (owner_id, title, description, cover_image, logo_image, created_at)
+VALUES (?, ?, ?, ?, ?, datetime('now'))
 	`
-	result, err := db.Exec(query, ownerID, title, description, coverImage)
+	result, err := db.Exec(query, ownerID, title, description, coverImage, logoImage)
 	if err != nil {
 		return 0, err
 	}
@@ -56,7 +59,7 @@ VALUES (?, ?, ?, ?, datetime('now'))
 // GetAllGroups returns a list of all groups with member counts
 func GetAllGroups(db *sql.DB) ([]Group, error) {
 	query := `
-    SELECT g.id, g.owner_id, g.title, g.description, g.created_at, g.cover_image, COUNT(gm.user_id) as member_count
+    SELECT g.id, g.owner_id, g.title, g.description, g.created_at, g.cover_image, g.logo_image, COUNT(gm.user_id) as member_count
     FROM groups g
     LEFT JOIN group_members gm ON g.id = gm.group_id
     GROUP BY g.id
@@ -73,7 +76,7 @@ func GetAllGroups(db *sql.DB) ([]Group, error) {
 
 	for rows.Next() {
 		var g Group
-		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.CoverImage, &g.MemberCount)
+		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.CoverImage, &g.LogoImage, &g.MemberCount)
 		if err != nil {
 			return nil, err
 		}

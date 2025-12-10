@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { getUserChats, getPrivateChats, type ChatGroup, type PrivateChat } from '@/services/chatService';
 
 type Post = {
   id: number;
@@ -26,9 +28,13 @@ type Comment = {
   author_last_name?: string;
 };
 
+// Combined chat type for unified display
+type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
+
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8082';
 
 export default function PostsPage() {
+  const router = useRouter();
   const [content, setContent] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
   const [image, setImage] = useState<File | null>(null);
@@ -40,6 +46,10 @@ export default function PostsPage() {
   const [expandedPosts, setExpandedPosts] = useState<Record<number, boolean>>({});
   const { user, isLoading } = useAuth();
   const currentUserId = user?.id;
+
+  // Recent chats state
+  const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
+  const [loadingChats, setLoadingChats] = useState(false);
 
   async function reactToPost(postId: number, reaction: "like" | "dislike" | "none") {
     // Optimistic update: adjust counts and viewer_reaction immediately
@@ -91,6 +101,42 @@ export default function PostsPage() {
       setError(msg);
       // Optionally: reload feed or revert optimistic update on error
       // void loadFeed();
+    }
+  }
+
+  async function loadRecentChats() {
+    try {
+      setLoadingChats(true);
+      const [groupData, privateData] = await Promise.all([
+        getUserChats(),
+        getPrivateChats()
+      ]);
+
+      // Combine and sort by last message time
+      const combined: CombinedChat[] = [
+        ...groupData.map(chat => ({ ...chat, chatType: 'group' as const })),
+        ...privateData.map(chat => ({
+          ...chat,
+          chatType: 'private' as const,
+          id: chat.user_id,
+          title: chat.nickname || `${chat.first_name} ${chat.last_name}`,
+        })),
+      ];
+
+      // Sort by last_message_time (most recent first) and limit to 5
+      const sorted = combined
+        .sort((a, b) => {
+          const timeA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
+          const timeB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(0, 5);
+
+      setRecentChats(sorted);
+    } catch (err) {
+      console.error('Failed to load recent chats:', err);
+    } finally {
+      setLoadingChats(false);
     }
   }
 
@@ -159,6 +205,7 @@ export default function PostsPage() {
   useEffect(() => {
     if (!isLoading && user) {
       void loadFeed();
+      void loadRecentChats();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, user]);
@@ -217,9 +264,12 @@ export default function PostsPage() {
           </a>
         </div>
       </div>
-      ) : (
-        <div className="min-h-screen bg-background p-6">
-          <div className="max-w-4xl mx-auto space-y-6">
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background p-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-4xl font-heading text-foreground">Posts</h1>
