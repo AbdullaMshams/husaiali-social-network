@@ -128,7 +128,7 @@ export default function VisitedProfilePage() {
           <AppSidebar />
           <SidebarInset>
             <div className="flex items-center justify-center min-h-screen">
-              <p className="text-foreground">Loading profile…</p>
+              <p className="text-[var(--text)]">Loading profile…</p>
             </div>
           </SidebarInset>
         </SidebarProvider>
@@ -156,7 +156,7 @@ export default function VisitedProfilePage() {
               <div className="min-h-screen bg-background p-6">
                 <div className="mx-auto max-w-6xl">
                   {/* Page Title */}
-                  <h1 className="text-4xl font-heading text-foreground mb-6">Profile page</h1>
+                  <h1 className="text-4xl font-heading text-[var(--text)] mb-6">Profile page</h1>
 
                   <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
                     {/* Primary profile panel */}
@@ -171,7 +171,7 @@ export default function VisitedProfilePage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-full items-center justify-center text-lg font-heading text-foreground">
+                            <div className="flex h-full items-center justify-center text-lg font-heading text-[var(--text)]">
                               {profile.firstName[0]}{profile.lastName[0]}
                             </div>
                           )}
@@ -180,10 +180,10 @@ export default function VisitedProfilePage() {
                         <div className="flex w-full flex-col gap-4 md:w-3/5">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <h2 className="text-2xl font-heading text-foreground">
+                              <h2 className="text-2xl font-heading text-[var(--text)]">
                                 {profile.firstName} {profile.lastName}
                               </h2>
-                              <p className="text-sm text-foreground/70 font-base">
+                              <p className="text-sm text-[var(--text)]/70 font-base">
                                 @{profile.nickname ?? "username"}
                               </p>
                             </div>
@@ -223,30 +223,30 @@ export default function VisitedProfilePage() {
                               onClick={() => setFollowersDialogOpen(true)}
                               className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center hover:bg-background transition-colors cursor-pointer"
                             >
-                              <p className="text-xl font-heading text-foreground">{profile.followersCount}</p>
-                              <p className="text-xs text-foreground/70 font-base">Followers</p>
+                              <p className="text-xl font-heading text-[var(--text)]">{profile.followersCount}</p>
+                              <p className="text-xs text-[var(--text)]/70 font-base">Followers</p>
                             </button>
                             <button
                               onClick={() => setFollowingDialogOpen(true)}
                               className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center hover:bg-background transition-colors cursor-pointer"
                             >
-                              <p className="text-xl font-heading text-foreground">{profile.followingCount}</p>
-                              <p className="text-xs text-foreground/70 font-base">Following</p>
+                              <p className="text-xl font-heading text-[var(--text)]">{profile.followingCount}</p>
+                              <p className="text-xs text-[var(--text)]/70 font-base">Following</p>
                             </button>
                             <div className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center">
-                              <p className="text-xl font-heading text-foreground">{createdYear}</p>
-                              <p className="text-xs text-foreground/70 font-base">Since</p>
+                              <p className="text-xl font-heading text-[var(--text)]">{createdYear}</p>
+                              <p className="text-xs text-[var(--text)]/70 font-base">Since</p>
                             </div>
                           </div>
 
                           {context.canView && (
-                            <p className="text-sm text-foreground/80 font-base">
+                            <p className="text-sm text-[var(--text-secondary)] font-base">
                               {profile.aboutMe ??
                                 "No bio available."}
                             </p>
                           )}
                           {!context.canView && (
-                            <p className="text-sm text-foreground/60 font-base italic">
+                            <p className="text-sm text-[var(--text-secondary)] font-base italic">
                               This profile is private. Follow to see more.
                             </p>
                           )}
@@ -258,7 +258,7 @@ export default function VisitedProfilePage() {
                     <div className="flex flex-col gap-6">
                       <Card className="border-4 border-border shadow-shadow">
                         <CardContent className="p-4">
-                          <p className="text-sm text-foreground/70 font-base text-center">
+                          <p className="text-sm text-[var(--text)]/70 font-base text-center">
                             Viewing {profile.nickname ?? profile.firstName}'s profile
                           </p>
                         </CardContent>
@@ -269,17 +269,17 @@ export default function VisitedProfilePage() {
                   {/* Posts Section */}
                   {context.canView && (
                     <div className="mt-6">
-                      <h2 className="text-2xl font-heading text-foreground mb-4">{profile.nickname ?? profile.firstName}'s Posts</h2>
+                      <h2 className="text-2xl font-heading text-[var(--text)] mb-4">{profile.nickname ?? profile.firstName}'s Posts</h2>
                       <Card className="border-4 border-border shadow-shadow">
                         <CardContent className="p-6">
                           {posts.length === 0 ? (
-                            <p className="text-foreground/60 text-sm font-base">No posts yet.</p>
+                            <p className="text-[var(--text-secondary)] text-sm font-base">No posts yet.</p>
                           ) : (
                             <ul className="space-y-3">
                               {posts.map((p) => (
                                 <li
                                   key={p.id}
-                                  className="text-sm bg-secondary-background border-2 border-border rounded-base p-4 font-base text-foreground"
+                                  className="text-sm bg-secondary-background border-2 border-border rounded-base p-4 font-base text-[var(--text)]"
                                 >
                                   {p.content}
                                 </li>

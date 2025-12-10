@@ -211,8 +211,8 @@ const currentUserId = user?.id;
         {/* Header Section */}
         <div className="flex justify-between items-center mb-8">
           <div>
-            <h1 className="text-4xl font-heading text-foreground mb-2">Discover Groups</h1>
-            <p className="text-foreground/60 font-base">Find and join communities that interest you</p>
+            <h1 className="text-4xl font-heading text-[var(--text)] mb-2">Discover Groups</h1>
+            <p className="text-[var(--text-secondary)] font-base">Find and join communities that interest you</p>
           </div>
 
           {/* Filter Combobox and Create Button */}
@@ -256,7 +256,7 @@ const currentUserId = user?.id;
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
-                <button className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all">
+                <button className="bg-main text-[var(--background)] px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all">
                   + Create Group
                 </button>
               </DialogTrigger>
@@ -266,12 +266,12 @@ const currentUserId = user?.id;
                 </DialogHeader>
                 <form onSubmit={handleCreateGroup} className="space-y-6">
               <div>
-                <label className="block text-foreground font-heading mb-3 text-lg">Group Name</label>
+                <label className="block text-[var(--text)] font-heading mb-3 text-lg">Group Name</label>
                 <input
                   type="text"
                   value={newGroupTitle}
                   onChange={(e) => setNewGroupTitle(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-foreground font-base
+                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-[var(--text)] font-base
                            shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
                            focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
                            outline-none transition-all"
@@ -280,11 +280,11 @@ const currentUserId = user?.id;
                 />
               </div>
               <div>
-                <label className="block text-foreground font-heading mb-3 text-lg">Description</label>
+                <label className="block text-[var(--text)] font-heading mb-3 text-lg">Description</label>
                 <textarea
                   value={newGroupDescription}
                   onChange={(e) => setNewGroupDescription(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-foreground font-base
+                  className="w-full px-4 py-3 bg-background border-4 border-border rounded-base text-[var(--text)] font-base
                            shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
                            focus:translate-x-[2px] focus:translate-y-[2px] focus:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
                            outline-none transition-all resize-none"
@@ -295,8 +295,8 @@ const currentUserId = user?.id;
 
               {/* Cover Image Upload */}
               <div>
-                <label className="block text-foreground font-heading mb-3 text-lg">Cover Image (Optional)</label>
-                <p className="text-xs text-foreground/70 font-base mb-3">Banner image displayed at the top of the group card</p>
+                <label className="block text-[var(--text)] font-heading mb-3 text-lg">Cover Image (Optional)</label>
+                <p className="text-xs text-[var(--text)]/70 font-base mb-3">Banner image displayed at the top of the group card</p>
                 <div className="relative">
                   <input
                     type="file"
@@ -304,10 +304,10 @@ const currentUserId = user?.id;
                     onChange={handleCoverImageChange}
                     className="w-full cursor-pointer bg-background border-4 border-border rounded-base
                              shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
-                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-main-foreground
+                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-[var(--background)]
                              file:font-heading file:cursor-pointer file:transition-all
                              hover:file:bg-main/90
-                             text-foreground font-base"
+                             text-[var(--text)] font-base"
                   />
                 </div>
 
@@ -325,7 +325,7 @@ const currentUserId = user?.id;
                         setCoverImage(null);
                         setCoverImagePreview(null);
                       }}
-                      className="absolute top-3 right-3 bg-red-500 text-white px-4 py-2 rounded-base font-heading text-sm
+                      className="absolute top-3 right-3 bg-red-500 text-[var(--text)] px-4 py-2 rounded-base font-heading text-sm
                                border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
                                hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
                                transition-all"
@@ -338,8 +338,8 @@ const currentUserId = user?.id;
 
               {/* Logo Image Upload */}
               <div>
-                <label className="block text-foreground font-heading mb-3 text-lg">Logo Image (Optional)</label>
-                <p className="text-xs text-foreground/70 font-base mb-3">Circular icon displayed on the group card (replaces initials)</p>
+                <label className="block text-[var(--text)] font-heading mb-3 text-lg">Logo Image (Optional)</label>
+                <p className="text-xs text-[var(--text)]/70 font-base mb-3">Circular icon displayed on the group card (replaces initials)</p>
                 <div className="relative">
                   <input
                     type="file"
@@ -347,10 +347,10 @@ const currentUserId = user?.id;
                     onChange={handleLogoImageChange}
                     className="w-full cursor-pointer bg-background border-4 border-border rounded-base
                              shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
-                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-main-foreground
+                             file:mr-4 file:px-6 file:py-3 file:border-0 file:bg-main file:text-[var(--background)]
                              file:font-heading file:cursor-pointer file:transition-all
                              hover:file:bg-main/90
-                             text-foreground font-base"
+                             text-[var(--text)] font-base"
                   />
                 </div>
 
@@ -368,7 +368,7 @@ const currentUserId = user?.id;
                         setLogoImage(null);
                         setLogoImagePreview(null);
                       }}
-                      className="absolute top-1 right-1 bg-red-500 text-white px-3 py-1 rounded-base font-heading text-xs
+                      className="absolute top-1 right-1 bg-red-500 text-[var(--text)] px-3 py-1 rounded-base font-heading text-xs
                                border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]
                                hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)]
                                transition-all"
@@ -382,7 +382,7 @@ const currentUserId = user?.id;
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-background text-foreground px-8 py-4 rounded-base font-heading text-lg
+                    className="w-full bg-background text-[var(--text)] px-8 py-4 rounded-base font-heading text-lg
                              border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]
                              hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]
                              active:translate-x-[6px] active:translate-y-[6px] active:shadow-none
@@ -399,7 +399,7 @@ const currentUserId = user?.id;
         {/* Search Bar */}
         <div className="mb-6">
           <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-foreground/50" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-[var(--text)]/50" />
             <Input
               type="text"
               placeholder="Search groups by name or description..."
@@ -412,23 +412,23 @@ const currentUserId = user?.id;
 
         {/* Invitations Section */}
         {invitations.length > 0 && (
-          <div className="bg-yellow-100 border-2 border-border rounded-base p-6 mb-6 shadow-shadow">
-            <h2 className="text-xl font-heading mb-4 text-foreground flex items-center gap-2">
+          <div className="bg-accent border-2 border-border rounded-base p-6 mb-6 shadow-shadow">
+            <h2 className="text-xl font-heading mb-4 text-[var(--text)] flex items-center gap-2">
               📩 Pending Invitations
-              <span className="bg-main text-main-foreground text-sm px-2 py-1 rounded-base border-2 border-border">{invitations.length}</span>
+              <span className="bg-main text-[var(--background)] text-sm px-2 py-1 rounded-base border-2 border-border">{invitations.length}</span>
             </h2>
             <div className="space-y-3">
               {invitations.map(inv => (
                 <div key={inv.id} className="bg-background p-4 rounded-base border-2 border-border flex justify-between items-center">
                   <div>
-                    <h3 className="font-heading text-foreground">{inv.group_title}</h3>
-                    <p className="text-sm text-foreground/60 font-base">Invited {new Date(inv.created_at).toLocaleDateString()}</p>
+                    <h3 className="font-heading text-[var(--text)]">{inv.group_title}</h3>
+                    <p className="text-sm text-[var(--text-secondary)] font-base">Invited {new Date(inv.created_at).toLocaleDateString()}</p>
                   </div>
                   <div className="flex gap-2">
                     <Button
                       onClick={() => handleAcceptInvitation(inv.id)}
                       size="sm"
-                      className="bg-green-400"
+                      className="bg-main"
                     >
                       Accept
                     </Button>
@@ -448,15 +448,15 @@ const currentUserId = user?.id;
 
         {/* Groups Grid - Neobrutalism Style */}
         <div className="mb-8">
-          <h2 className="text-2xl font-heading text-foreground mb-6">All Groups</h2>
+          <h2 className="text-2xl font-heading text-[var(--text)] mb-6">All Groups</h2>
           {sortedGroups === null ? (
             <div className="text-center py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-border mx-auto"></div>
-              <p className="text-foreground/60 mt-4 font-base">Loading groups...</p>
+              <p className="text-[var(--text-secondary)] mt-4 font-base">Loading groups...</p>
             </div>
           ) : sortedGroups.length === 0 ? (
             <div className="text-center py-12 bg-background border-2 border-border rounded-base">
-              <p className="text-foreground font-base text-lg">No groups yet. Be the first to create one!</p>
+              <p className="text-[var(--text)] font-base text-lg">No groups yet. Be the first to create one!</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -466,7 +466,7 @@ const currentUserId = user?.id;
                     <div className="relative group">
                       {/* Discord-style Server Card with Neobrutalism */}
                       <div
-                        className="relative cursor-pointer bg-[#2b2d31] rounded-lg overflow-hidden
+                        className="relative cursor-pointer bg-[var(--foreground)] rounded-lg overflow-hidden
                                    border-4 border-border
                                    shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]
                                    hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none
@@ -487,7 +487,7 @@ const currentUserId = user?.id;
                           {/* Server Icon Overlay - Square with Neobrutalism */}
                           <div className="absolute -bottom-6 left-4">
                             <div className="relative">
-                              <div className="w-16 h-16 rounded-base border-[5px] border-[#2b2d31] bg-[#2b2d31] overflow-hidden
+                              <div className="w-16 h-16 rounded-base border-[5px] border-[var(--foreground)] bg-[var(--foreground)] overflow-hidden
                                             shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]">
                                 {group.logo_image ? (
                                   <img
@@ -497,7 +497,7 @@ const currentUserId = user?.id;
                                   />
                                 ) : (
                                   <div className="w-full h-full bg-main flex items-center justify-center">
-                                    <span className="text-2xl font-heading font-bold text-main-foreground">
+                                    <span className="text-2xl font-heading font-bold text-[var(--background)]">
                                       {getGroupInitials(group.title)}
                                     </span>
                                   </div>
@@ -511,20 +511,20 @@ const currentUserId = user?.id;
                         {/* Content Section */}
                         <div className="p-4 pt-8">
                           {/* Group Name */}
-                          <h3 className="font-heading font-semibold text-white text-base truncate mb-1">
+                          <h3 className="font-heading font-semibold text-[var(--text)] text-base truncate mb-1">
                             {group.title}
                           </h3>
 
                           {/* Description */}
-                          <p className="text-[#b5bac1] text-xs font-base leading-relaxed line-clamp-2 min-h-[2.5rem] mb-3">
+                          <p className="text-[var(--text-secondary)] text-xs font-base leading-relaxed line-clamp-2 min-h-[2.5rem] mb-3">
                             {group.description || 'Join this group to connect with others!'}
                           </p>
 
                           {/* Stats Row */}
-                          <div className="flex items-center gap-3 text-xs font-base text-[#b5bac1]">
+                          <div className="flex items-center gap-3 text-xs font-base text-[var(--text-secondary)]">
                             <div className="flex items-center gap-1.5">
                               <div className="w-2 h-2 bg-main rounded-full"></div>
-                              <span className="font-medium text-white">{group.member_count}</span>
+                              <span className="font-medium text-[var(--text)]">{group.member_count}</span>
                               <span>Members</span>
                             </div>
                           </div>
@@ -543,7 +543,7 @@ const currentUserId = user?.id;
                           if (isGroupOwner || isMember) {
                             return (
                               <>
-                                <p className="text-sm font-base text-main-foreground text-center">
+                                <p className="text-sm font-base text-[var(--background)] text-center">
                                   You are already a part of our community Horaay!
                                 </p>
                                 <Button asChild size="sm" className="w-full">
@@ -556,7 +556,7 @@ const currentUserId = user?.id;
                           } else {
                             return (
                               <>
-                                <p className="text-sm font-base text-main-foreground text-center">
+                                <p className="text-sm font-base text-[var(--background)] text-center">
                                   Be a member of our community and join us!
                                 </p>
                                 <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} size="sm" className="w-full">

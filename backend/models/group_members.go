@@ -46,7 +46,7 @@ func RemoveGroupMember(db *sql.DB, groupID, userID int) error {
 
 // GetGroupMembers returns all users that belong to a specific group
 func GetGroupMembers(db *sql.DB, groupID int) ([]User, error) {
-	query := `SELECT u.id, u.first_name, u.last_name, u.email
+	query := `SELECT u.id, u.first_name, u.last_name, u.email, u.nickname
 FROM users u
 INNER JOIN group_members gm ON u.id = gm.user_id
 WHERE gm.group_id = ?
@@ -62,8 +62,13 @@ WHERE gm.group_id = ?
 
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.Email); err != nil {
+		var nickname sql.NullString
+		if err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.Email, &nickname); err != nil {
 			return nil, err
+		}
+		// Map nullable nickname field
+		if nickname.Valid {
+			u.Nickname = &nickname.String
 		}
 		members = append(members, u)
 	}

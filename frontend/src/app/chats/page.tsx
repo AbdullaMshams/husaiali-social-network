@@ -569,10 +569,10 @@ export default function ChatsPage() {
               <div className="h-full border-r-2 border-border bg-background flex flex-col overflow-hidden">
                 <div className="p-4">
                   <div className="flex items-center justify-between">
-                    <h1 className="text-2xl font-heading text-foreground">Chats</h1>
+                    <h1 className="text-2xl font-heading text-[var(--text)]">Chats</h1>
                     <div className="flex items-center gap-2">
                       <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-main' : 'bg-red-500'}`}></div>
-                      <span className="text-xs font-base text-foreground/60">
+                      <span className="text-xs font-base text-[var(--text-secondary)]">
                         {isConnected ? 'Connected' : 'Disconnected'}
                       </span>
                     </div>
@@ -587,8 +587,8 @@ export default function ChatsPage() {
                 className={`
                   flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
                   ${activeTab === 'all'
-                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
-                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                    ? 'bg-background text-[var(--text)] border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-[var(--background)] hover:bg-main-foreground/10'
                   }
                 `}
               >
@@ -599,8 +599,8 @@ export default function ChatsPage() {
                 className={`
                   flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
                   ${activeTab === 'groups'
-                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
-                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                    ? 'bg-background text-[var(--text)] border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-[var(--background)] hover:bg-main-foreground/10'
                   }
                 `}
               >
@@ -611,8 +611,8 @@ export default function ChatsPage() {
                 className={`
                   flex-1 px-4 py-2 rounded-base font-heading text-sm transition-all
                   ${activeTab === 'private'
-                    ? 'bg-background text-foreground border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
-                    : 'bg-transparent text-main-foreground hover:bg-main-foreground/10'
+                    ? 'bg-background text-[var(--text)] border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)]'
+                    : 'bg-transparent text-[var(--background)] hover:bg-main-foreground/10'
                   }
                 `}
               >
@@ -625,7 +625,7 @@ export default function ChatsPage() {
           {loading && (
             <div className="p-4 text-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-border mx-auto"></div>
-              <p className="text-foreground/60 mt-2 font-base text-sm">Loading chats...</p>
+              <p className="text-[var(--text-secondary)] mt-2 font-base text-sm">Loading chats...</p>
             </div>
           )}
 
@@ -640,7 +640,7 @@ export default function ChatsPage() {
                 {!loading && !error && (
                   <div className="flex-1 overflow-y-auto">
                     {filteredChats.length === 0 ? (
-                      <p className="text-foreground/60 text-center p-4 font-base">
+                      <p className="text-[var(--text-secondary)] text-center p-4 font-base">
                         {activeTab === 'groups' ? 'No groups yet' : activeTab === 'private' ? 'No private chats yet' : 'No chats yet'}
                       </p>
                     ) : (
@@ -656,7 +656,7 @@ export default function ChatsPage() {
                               border-2 border-border rounded-base
                               cursor-pointer transition-all
                               ${selectedChatId === chat.id
-                                ? 'bg-main text-main-foreground translate-x-1 translate-y-1 shadow-none'
+                                ? 'bg-main text-[var(--background)] translate-x-1 translate-y-1 shadow-none'
                                 : 'bg-background hover:translate-x-1 hover:translate-y-1 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
                               }
                             `}
@@ -671,7 +671,7 @@ export default function ChatsPage() {
                                 />
                               ) : (
                                 <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
-                                  <span className="text-white font-heading text-lg">
+                                  <span className="text-[var(--background)] font-heading text-lg">
                                     {chat.title.charAt(0).toUpperCase()}
                                   </span>
                                 </div>
@@ -681,12 +681,12 @@ export default function ChatsPage() {
                             {/* Chat Info */}
                             <div className="flex-1 min-w-0 text-left">
                               <h3 className={`font-heading text-sm truncate ${
-                                selectedChatId === chat.id ? 'text-main-foreground' : 'text-foreground'
+                                selectedChatId === chat.id ? 'text-[var(--background)]' : 'text-[var(--text)]'
                               }`}>
                                 {chat.title}
                               </h3>
                               <p className={`text-xs font-base truncate ${
-                                selectedChatId === chat.id ? 'text-main-foreground/80' : 'text-foreground/60'
+                                selectedChatId === chat.id ? 'text-[var(--background)]/80' : 'text-[var(--text-secondary)]'
                               }`}>
                                 {chat.last_message || 'No messages yet'}
                               </p>
@@ -695,7 +695,7 @@ export default function ChatsPage() {
                             {/* Time */}
                             {chat.last_message_time && (
                               <div className={`text-xs font-base ${
-                                selectedChatId === chat.id ? 'text-main-foreground/70' : 'text-foreground/40'
+                                selectedChatId === chat.id ? 'text-[var(--background)]/70' : 'text-[var(--text)]/40'
                               }`}>
                                 {formatTime(chat.last_message_time)}
                               </div>
@@ -717,14 +717,14 @@ export default function ChatsPage() {
                 {selectedChat && (
                   <>
                     {/* Messages Header */}
-                    <div className="p-4 border-b-2 border-border bg-secondary-background flex-shrink-0 flex items-center justify-between">
+                    <div className="p-4 border-b-2 border-border bg-[var(--foreground)] flex-shrink-0 flex items-center justify-between">
                       <div>
-                        <h2 className="font-heading text-xl text-foreground">{selectedChat.title}</h2>
+                        <h2 className="font-heading text-xl text-[var(--text)]">{selectedChat.title}</h2>
                       </div>
                       {selectedChat.chatType === 'group' && (
                         <Popover>
                           <PopoverTrigger asChild>
-                            <button className="w-10 h-10 flex items-center justify-center bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none text-2xl">
+                            <button className="w-10 h-10 flex items-center justify-center bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none text-2xl">
                               +
                             </button>
                           </PopoverTrigger>
@@ -734,7 +734,7 @@ export default function ChatsPage() {
                                 onClick={() => {
                                   toast.info('Create post feature coming soon!');
                                 }}
-                                className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                                className="w-full px-4 py-2 text-left text-sm font-heading text-[var(--text)] hover:bg-main hover:text-[var(--background)] rounded-base border-2 border-transparent hover:border-border transition-all"
                               >
                                 Create a post
                               </button>
@@ -744,7 +744,7 @@ export default function ChatsPage() {
                                   setIsEventsSheetOpen(true);
                                   if (selectedChatId) loadGroupEvents(selectedChatId);
                                 }}
-                                className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                                className="w-full px-4 py-2 text-left text-sm font-heading text-[var(--text)] hover:bg-main hover:text-[var(--background)] rounded-base border-2 border-transparent hover:border-border transition-all"
                               >
                                 Create an event
                               </button>
@@ -762,12 +762,13 @@ export default function ChatsPage() {
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="flex items-center justify-center h-full">
-                    <p className="text-foreground/60 font-base text-sm">No messages yet. Start the conversation!</p>
+                    <p className="text-[var(--text-secondary)] font-base text-sm">No messages yet. Start the conversation!</p>
                   </div>
                 ) : (
                   messages.map((msg, index) => {
-                    // Find sender initials for avatar
+                    // Find sender info for avatar and name
                     let senderInitials = '?';
+                    let senderName = 'Unknown';
 
                     const isCurrentUser = msg.from === currentUser?.id;
 
@@ -775,15 +776,18 @@ export default function ChatsPage() {
                       const sender = groupMembers.find(member => member.id === msg.from);
                       if (sender) {
                         senderInitials = `${sender.firstName.charAt(0)}${sender.lastName.charAt(0)}`;
+                        senderName = sender.nickname || `${sender.firstName} ${sender.lastName}`;
                       }
                     } else if (selectedChat?.chatType === 'private') {
-                      // For private chat, determine sender initials based on who sent the message
+                      // For private chat, determine sender info based on who sent the message
                       if (isCurrentUser && currentUser) {
                         // Current user sent the message
                         senderInitials = `${currentUser.first_name.charAt(0)}${currentUser.last_name.charAt(0)}`;
+                        senderName = currentUser.nickname || `${currentUser.first_name} ${currentUser.last_name}`;
                       } else {
                         // Other user sent the message
                         senderInitials = `${selectedChat.first_name.charAt(0)}${selectedChat.last_name.charAt(0)}`;
+                        senderName = selectedChat.nickname || `${selectedChat.first_name} ${selectedChat.last_name}`;
                       }
                     }
 
@@ -796,7 +800,7 @@ export default function ChatsPage() {
                           className="w-10 h-10 border-2 border-border flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
                           onClick={() => router.push(`/profile/${msg.from}`)}
                         >
-                          <AvatarFallback className="bg-main text-main-foreground font-heading text-base">
+                          <AvatarFallback className="bg-main text-[var(--background)] font-heading text-base">
                             {senderInitials}
                           </AvatarFallback>
                         </Avatar>
@@ -804,13 +808,18 @@ export default function ChatsPage() {
                           <div
                             className={`p-3 rounded-base border-2 border-border ${
                               isCurrentUser
-                                ? 'bg-main text-main-foreground'
-                                : 'bg-secondary-background text-foreground'
+                                ? 'bg-main text-[var(--background)]'
+                                : 'bg-[var(--foreground)] text-[var(--text)]'
                             }`}
                           >
+                            <p className={`font-heading text-xs mb-1 ${
+                              isCurrentUser ? 'text-[var(--background)]/80' : 'text-[var(--text)]/70'
+                            }`}>
+                              {senderName}
+                            </p>
                             <p className="font-base text-sm break-words">{msg.content}</p>
                             <p className={`text-xs mt-1 ${
-                              isCurrentUser ? 'text-main-foreground/70' : 'text-foreground/60'
+                              isCurrentUser ? 'text-[var(--background)]/70' : 'text-[var(--text-secondary)]'
                             }`}>
                               {formatMessageTime(msg.timestamp)}
                             </p>
@@ -824,20 +833,20 @@ export default function ChatsPage() {
                     </div>
 
                     {/* Message Input - Fixed at bottom */}
-                    <form onSubmit={handleSendMessage} className="p-4 border-t-2 border-border bg-secondary-background flex-shrink-0">
+                    <form onSubmit={handleSendMessage} className="p-4 border-t-2 border-border bg-[var(--foreground)] flex-shrink-0">
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={newMessage}
                           onChange={(e) => setNewMessage(e.target.value)}
                           placeholder="Type a message..."
-                          className="flex-1 px-4 py-3 bg-background text-foreground border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="flex-1 px-4 py-3 bg-background text-[var(--text)] border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring"
                           disabled={!isConnected || sending}
                         />
                         <button
                           type="submit"
                           disabled={!isConnected || sending || !newMessage.trim()}
-                          className="px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                          className="px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                         >
                           {sending ? 'Sending...' : 'Send'}
                         </button>
@@ -849,8 +858,8 @@ export default function ChatsPage() {
                 {!selectedChat && (
                   <div className="flex-1 flex items-center justify-center">
                     <div className="text-center">
-                      <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
-                      <p className="text-foreground/60 font-base text-sm">Select a group to start chatting</p>
+                      <p className="text-[var(--text)]/40 font-heading text-xl mb-2">No Chat Selected</p>
+                      <p className="text-[var(--text-secondary)] font-base text-sm">Select a group to start chatting</p>
                     </div>
                   </div>
                 )}
@@ -871,8 +880,8 @@ export default function ChatsPage() {
             <div className="space-y-6">
               {/* Group Header */}
               <div>
-                <h2 className="text-2xl font-heading text-foreground mb-2">Group Details</h2>
-                <p className="text-sm font-base text-foreground/60">
+                <h2 className="text-2xl font-heading text-[var(--text)] mb-2">Group Details</h2>
+                <p className="text-sm font-base text-[var(--text-secondary)]">
                   Created {new Date(selectedChat.created_at).toLocaleDateString()}
                 </p>
               </div>
@@ -880,8 +889,8 @@ export default function ChatsPage() {
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-main border-2 border-border rounded-base">
-                  <div className="text-2xl font-heading text-main-foreground">{messages.length}</div>
-                  <div className="text-sm font-base text-main-foreground/80">Messages</div>
+                  <div className="text-2xl font-heading text-[var(--background)]">{messages.length}</div>
+                  <div className="text-sm font-base text-[var(--background)]/80">Messages</div>
                 </div>
                 <button
                   onClick={() => {
@@ -890,8 +899,8 @@ export default function ChatsPage() {
                   }}
                   className="p-4 bg-accent border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none w-full"
                 >
-                  <div className="text-2xl font-heading text-accent-foreground">{events.length}</div>
-                  <div className="text-sm font-base text-accent-foreground/80">Events</div>
+                  <div className="text-2xl font-heading text-[var(--text)]">{events.length}</div>
+                  <div className="text-sm font-base text-[var(--text)]/80">Events</div>
                 </button>
               </div>
 
@@ -902,7 +911,7 @@ export default function ChatsPage() {
                     setIsInviteDialogOpen(true);
                     loadInvitableUsers();
                   }}
-                  className="w-full px-4 py-3 bg-accent text-accent-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                  className="w-full px-4 py-3 bg-accent text-[var(--text)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                 >
                   Invite Members
                 </button>
@@ -912,18 +921,18 @@ export default function ChatsPage() {
                       onClick={() => {
                         setShowRequestsDialog(true);
                       }}
-                      className="w-full px-4 py-3 bg-accent text-accent-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none flex items-center justify-center gap-2"
+                      className="w-full px-4 py-3 bg-accent text-[var(--text)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none flex items-center justify-center gap-2"
                     >
                       View Join Requests
                       {joinRequests.length > 0 && (
-                        <span className="px-2 py-1 bg-main text-main-foreground border-2 border-border rounded-base text-xs font-heading">
+                        <span className="px-2 py-1 bg-main text-[var(--background)] border-2 border-border rounded-base text-xs font-heading">
                           {joinRequests.length}
                         </span>
                       )}
                     </button>
                     <button
                       onClick={() => setShowDeleteGroupDialog(true)}
-                      className="w-full px-4 py-3 bg-secondary text-secondary-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                      className="w-full px-4 py-3 bg-secondary text-[var(--text)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                     >
                       Delete Group
                     </button>
@@ -932,7 +941,7 @@ export default function ChatsPage() {
                 {currentUser && selectedChat.owner_id !== currentUser.id && (
                   <button
                     onClick={() => setShowLeaveGroupDialog(true)}
-                    className="w-full px-4 py-3 bg-secondary text-secondary-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                    className="w-full px-4 py-3 bg-secondary text-[var(--text)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                   >
                     Leave Group
                   </button>
@@ -943,21 +952,21 @@ export default function ChatsPage() {
             <div className="space-y-6">
               {/* Private Chat Header */}
               <div>
-                <h2 className="text-3xl font-heading text-foreground mb-2">{selectedChat.title}</h2>
-                <p className="text-sm font-base text-foreground/60">Private conversation</p>
+                <h2 className="text-3xl font-heading text-[var(--text)] mb-2">{selectedChat.title}</h2>
+                <p className="text-sm font-base text-[var(--text-secondary)]">Private conversation</p>
               </div>
 
               {/* Stats */}
               <div className="p-4 bg-main border-2 border-border rounded-base">
-                <div className="text-2xl font-heading text-main-foreground">{messages.length}</div>
-                <div className="text-sm font-base text-main-foreground/80">Messages</div>
+                <div className="text-2xl font-heading text-[var(--background)]">{messages.length}</div>
+                <div className="text-sm font-base text-[var(--background)]/80">Messages</div>
               </div>
             </div>
           ) : (
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
-                <p className="text-foreground/60 font-base text-sm">Choose a chat to see details</p>
+                <p className="text-[var(--text)]/40 font-heading text-xl mb-2">No Chat Selected</p>
+                <p className="text-[var(--text-secondary)] font-base text-sm">Choose a chat to see details</p>
               </div>
             </div>
           )}
@@ -974,8 +983,8 @@ export default function ChatsPage() {
               {/* Members Header with Count */}
               <div className="mb-4">
                 <div className="flex items-center gap-3">
-                  <h3 className="text-2xl font-heading text-foreground">Members</h3>
-                  <span className="px-3 py-1 bg-main text-main-foreground border-2 border-border rounded-base font-heading text-sm">
+                  <h3 className="text-2xl font-heading text-[var(--text)]">Members</h3>
+                  <span className="px-3 py-1 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading text-sm">
                     {selectedChat.member_count}
                   </span>
                 </div>
@@ -983,7 +992,7 @@ export default function ChatsPage() {
 
               {/* Admin Section */}
               <div>
-                <p className="text-xs font-base text-foreground/60 uppercase mb-2">Admin</p>
+                <p className="text-xs font-base text-[var(--text-secondary)] uppercase mb-2">Admin</p>
                 {loadingMembers ? (
                   <div className="flex justify-center p-4">
                     <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
@@ -995,23 +1004,23 @@ export default function ChatsPage() {
                         <div className="flex items-center gap-3">
                           <Avatar>
                             <AvatarImage src={`/api/avatar/${selectedChat.owner_id}`} />
-                            <AvatarFallback className="bg-accent text-accent-foreground font-heading">
+                            <AvatarFallback className="bg-accent text-[var(--text)] font-heading">
                               {groupMembers.find(m => m.id === selectedChat.owner_id)?.firstName.charAt(0)}
                               {groupMembers.find(m => m.id === selectedChat.owner_id)?.lastName.charAt(0)}
                             </AvatarFallback>
                           </Avatar>
                           <div>
-                            <p className="font-heading text-foreground">
+                            <p className="font-heading text-[var(--text)]">
                               {groupMembers.find(m => m.id === selectedChat.owner_id)?.firstName}{' '}
                               {groupMembers.find(m => m.id === selectedChat.owner_id)?.lastName}
                             </p>
-                            <p className="text-sm font-base text-foreground/60">Group Creator</p>
+                            <p className="text-sm font-base text-[var(--text-secondary)]">Group Creator</p>
                           </div>
                         </div>
                       </div>
                     ) : (
                       <div className="p-3 bg-accent/20 border-2 border-border rounded-base">
-                        <p className="text-sm font-base text-foreground/60">Loading admin...</p>
+                        <p className="text-sm font-base text-[var(--text-secondary)]">Loading admin...</p>
                       </div>
                     )}
                   </>
@@ -1020,7 +1029,7 @@ export default function ChatsPage() {
 
               {/* Members List (excluding admin) */}
               <div>
-                <p className="text-xs font-base text-foreground/60 uppercase mb-2">Members</p>
+                <p className="text-xs font-base text-[var(--text-secondary)] uppercase mb-2">Members</p>
                 {loadingMembers ? (
                   <div className="flex justify-center p-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
@@ -1028,23 +1037,23 @@ export default function ChatsPage() {
                 ) : (
                   <div className="space-y-2">
                     {groupMembers.filter(m => m.id !== selectedChat.owner_id).length === 0 ? (
-                      <p className="text-foreground/60 text-center p-4 font-base text-sm">No other members yet</p>
+                      <p className="text-[var(--text-secondary)] text-center p-4 font-base text-sm">No other members yet</p>
                     ) : (
                       groupMembers.filter(m => m.id !== selectedChat.owner_id).map((member) => (
                         currentUser && selectedChat.owner_id === currentUser.id ? (
                           <Popover key={member.id}>
                             <PopoverTrigger asChild>
-                              <div className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform cursor-pointer">
+                              <div className="p-3 bg-[var(--foreground)] border-2 border-border rounded-base hover:translate-x-1 transition-transform cursor-pointer">
                                 <div className="flex items-center gap-3">
                                   <Avatar className="h-10 w-10">
                                     <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
-                                    <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                                    <AvatarFallback className="bg-main text-[var(--background)] font-heading text-sm">
                                       {member.firstName.charAt(0)}{member.lastName.charAt(0)}
                                     </AvatarFallback>
                                   </Avatar>
                                   <div className="flex-1">
-                                    <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
-                                    <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                                    <p className="font-heading text-sm text-[var(--text)]">{member.firstName} {member.lastName}</p>
+                                    <p className="text-xs font-base text-[var(--text-secondary)]">{member.email}</p>
                                   </div>
                                 </div>
                               </div>
@@ -1053,7 +1062,7 @@ export default function ChatsPage() {
                               <div className="space-y-1">
                                 <button
                                   onClick={() => router.push(`/profile/${member.id}`)}
-                                  className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                                  className="w-full px-4 py-2 text-left text-sm font-heading text-[var(--text)] hover:bg-main hover:text-[var(--background)] rounded-base border-2 border-transparent hover:border-border transition-all"
                                 >
                                   View Profile
                                 </button>
@@ -1067,17 +1076,17 @@ export default function ChatsPage() {
                             </PopoverContent>
                           </Popover>
                         ) : (
-                          <div key={member.id} className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform">
+                          <div key={member.id} className="p-3 bg-[var(--foreground)] border-2 border-border rounded-base hover:translate-x-1 transition-transform">
                             <div className="flex items-center gap-3">
                               <Avatar className="h-10 w-10">
                                 <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
-                                <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                                <AvatarFallback className="bg-main text-[var(--background)] font-heading text-sm">
                                   {member.firstName.charAt(0)}{member.lastName.charAt(0)}
                                 </AvatarFallback>
                               </Avatar>
                               <div className="flex-1">
-                                <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
-                                <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                                <p className="font-heading text-sm text-[var(--text)]">{member.firstName} {member.lastName}</p>
+                                <p className="text-xs font-base text-[var(--text-secondary)]">{member.email}</p>
                               </div>
                             </div>
                           </div>
@@ -1091,15 +1100,15 @@ export default function ChatsPage() {
           ) : selectedChat && selectedChat.chatType === 'private' ? (
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">Private Chat</p>
-                <p className="text-foreground/60 font-base text-sm">This is a 1-on-1 conversation</p>
+                <p className="text-[var(--text)]/40 font-heading text-xl mb-2">Private Chat</p>
+                <p className="text-[var(--text-secondary)] font-base text-sm">This is a 1-on-1 conversation</p>
               </div>
             </div>
           ) : (
             <div className="flex items-center justify-center h-full">
               <div className="text-center">
-                <p className="text-foreground/40 font-heading text-xl mb-2">No Chat Selected</p>
-                <p className="text-foreground/60 font-base text-sm">Choose a chat to see details</p>
+                <p className="text-[var(--text)]/40 font-heading text-xl mb-2">No Chat Selected</p>
+                <p className="text-[var(--text-secondary)] font-base text-sm">Choose a chat to see details</p>
               </div>
             </div>
           )}
@@ -1113,7 +1122,7 @@ export default function ChatsPage() {
       <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
         <DialogContent className="max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl text-foreground">Group Events</DialogTitle>
+            <DialogTitle className="font-heading text-2xl text-[var(--text)]">Group Events</DialogTitle>
           </DialogHeader>
 
           {/* Create Event Button */}
@@ -1121,39 +1130,39 @@ export default function ChatsPage() {
             {!isCreateEventOpen ? (
               <button
                 onClick={() => setIsCreateEventOpen(true)}
-                className="w-full px-4 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                className="w-full px-4 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
               >
                 + Create Event
               </button>
             ) : (
-              <form onSubmit={handleCreateEvent} className="space-y-4 p-4 rounded-base bg-secondary-background border-2 border-border">
-                <h3 className="font-heading text-lg text-foreground">New Event</h3>
+              <form onSubmit={handleCreateEvent} className="space-y-4 p-4 rounded-base bg-[var(--foreground)] border-2 border-border">
+                <h3 className="font-heading text-lg text-[var(--text)]">New Event</h3>
 
                 <div>
-                  <label className="block text-sm font-base text-foreground mb-2">Title *</label>
+                  <label className="block text-sm font-base text-[var(--text)] mb-2">Title *</label>
                   <input
                     type="text"
                     value={newEventTitle}
                     onChange={(e) => setNewEventTitle(e.target.value)}
                     placeholder="Event title"
-                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-foreground/40"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-[var(--text)] font-base focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-[var(--text)]/40"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-base text-foreground mb-2">Description</label>
+                  <label className="block text-sm font-base text-[var(--text)] mb-2">Description</label>
                   <textarea
                     value={newEventDescription}
                     onChange={(e) => setNewEventDescription(e.target.value)}
                     placeholder="Event description (optional)"
                     rows={3}
-                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none placeholder:text-foreground/40"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-[var(--text)] font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none placeholder:text-[var(--text)]/40"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-heading text-foreground mb-2">Date & Time *</label>
+                  <label className="block text-sm font-heading text-[var(--text)] mb-2">Date & Time *</label>
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
@@ -1180,7 +1189,7 @@ export default function ChatsPage() {
                   <button
                     type="submit"
                     disabled={creatingEvent}
-                    className="flex-1 px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                    className="flex-1 px-4 py-2 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                   >
                     {creatingEvent ? 'Creating...' : 'Create'}
                   </button>
@@ -1213,15 +1222,15 @@ export default function ChatsPage() {
           {!loadingEvents && (
             <div className="mt-6 space-y-4">
               {events.length === 0 ? (
-                <p className="text-foreground/60 text-center p-4 font-base">No events yet. Create the first one!</p>
+                <p className="text-[var(--text-secondary)] text-center p-4 font-base">No events yet. Create the first one!</p>
               ) : (
                 events.map((event) => (
-                  <div key={event.id} className="p-4 rounded-base bg-secondary-background border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
+                  <div key={event.id} className="p-4 rounded-base bg-[var(--foreground)] border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
                     {/* Event Header */}
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <h3 className="font-heading text-lg text-foreground">{event.title}</h3>
-                        <p className="text-sm font-base text-foreground/60 mt-1">
+                        <h3 className="font-heading text-lg text-[var(--text)]">{event.title}</h3>
+                        <p className="text-sm font-base text-[var(--text-secondary)] mt-1">
                           {formatEventTime(event.event_time)}
                         </p>
                       </div>
@@ -1229,11 +1238,11 @@ export default function ChatsPage() {
 
                     {/* Event Description */}
                     {event.description && (
-                      <p className="text-sm font-base text-foreground/80">{event.description}</p>
+                      <p className="text-sm font-base text-[var(--text-secondary)]">{event.description}</p>
                     )}
 
                     {/* Response Counts */}
-                    <div className="flex gap-3 text-sm font-base text-foreground/70">
+                    <div className="flex gap-3 text-sm font-base text-[var(--text)]/70">
                       <span>
                         ✓ Going: {event.going_count}
                       </span>
@@ -1251,8 +1260,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'going')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'going'
-                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                            ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'going' ? '✓ Going' : 'Going'}
@@ -1261,8 +1270,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'maybe')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'maybe'
-                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                            ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
@@ -1271,8 +1280,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'not_going')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'not_going'
-                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                            ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}
@@ -1290,8 +1299,8 @@ export default function ChatsPage() {
       <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
         <DialogContent className="max-w-[500px]">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl text-foreground">Invite to Group</DialogTitle>
-            <p className="text-sm font-base text-foreground/60 mt-2">
+            <DialogTitle className="font-heading text-2xl text-[var(--text)]">Invite to Group</DialogTitle>
+            <p className="text-sm font-base text-[var(--text-secondary)] mt-2">
               Invite mutual followers to this group. You can only invite users you follow and who follow you back.
             </p>
           </DialogHeader>
@@ -1308,33 +1317,33 @@ export default function ChatsPage() {
             {!loadingInvitable && (
               <div className="space-y-3">
                 {invitableUsers.length === 0 ? (
-                  <p className="text-foreground/60 text-center p-8 font-base">
+                  <p className="text-[var(--text-secondary)] text-center p-8 font-base">
                     No mutual followers available to invite.
                   </p>
                 ) : (
                   invitableUsers.map((user) => (
                     <div
                       key={user.id}
-                      className="flex items-center justify-between p-4 bg-secondary-background border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
+                      className="flex items-center justify-between p-4 bg-[var(--foreground)] border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
                     >
                       <div className="flex items-center gap-3">
                         <Avatar className="h-12 w-12">
                           <AvatarImage src={user.avatar} />
-                          <AvatarFallback className="bg-main text-main-foreground font-heading border-2 border-border">
+                          <AvatarFallback className="bg-main text-[var(--background)] font-heading border-2 border-border">
                             {user.first_name?.[0] || '?'}{user.last_name?.[0] || '?'}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <p className="font-heading text-foreground">
+                          <p className="font-heading text-[var(--text)]">
                             {user.first_name || 'Unknown'} {user.last_name || 'User'}
                           </p>
-                          <p className="text-sm font-base text-foreground/60">{user.email}</p>
+                          <p className="text-sm font-base text-[var(--text-secondary)]">{user.email}</p>
                         </div>
                       </div>
                       <button
                         onClick={() => handleInviteUser(user.id)}
                         disabled={inviting === user.id}
-                        className="px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                        className="px-4 py-2 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                       >
                         {inviting === user.id ? 'Inviting...' : 'Invite'}
                       </button>
@@ -1351,8 +1360,8 @@ export default function ChatsPage() {
       <Dialog open={showRequestsDialog} onOpenChange={setShowRequestsDialog}>
         <DialogContent className="max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl text-foreground">Join Requests</DialogTitle>
-            <DialogDescription className="text-sm font-base text-foreground/60 mt-2">
+            <DialogTitle className="font-heading text-2xl text-[var(--text)]">Join Requests</DialogTitle>
+            <DialogDescription className="text-sm font-base text-[var(--text-secondary)] mt-2">
               Manage pending requests to join this group.
             </DialogDescription>
           </DialogHeader>
@@ -1369,27 +1378,27 @@ export default function ChatsPage() {
             {!loadingRequests && (
               <div className="space-y-4">
                 {joinRequests.length === 0 ? (
-                  <p className="text-foreground/60 text-center p-8 font-base">
+                  <p className="text-[var(--text-secondary)] text-center p-8 font-base">
                     No pending join requests.
                   </p>
                 ) : (
                   joinRequests.map((request) => (
                     <div
                       key={request.id}
-                      className="p-4 bg-secondary-background border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
+                      className="p-4 bg-[var(--foreground)] border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 flex-1">
                           <Avatar className="h-12 w-12">
-                            <AvatarFallback className="bg-main text-main-foreground font-heading border-2 border-border">
+                            <AvatarFallback className="bg-main text-[var(--background)] font-heading border-2 border-border">
                               U
                             </AvatarFallback>
                           </Avatar>
                           <div>
-                            <p className="font-heading text-foreground">
+                            <p className="font-heading text-[var(--text)]">
                               User ID: {request.user_id}
                             </p>
-                            <p className="text-sm font-base text-foreground/60">
+                            <p className="text-sm font-base text-[var(--text-secondary)]">
                               {new Date(request.created_at).toLocaleDateString()}
                             </p>
                           </div>
@@ -1397,7 +1406,7 @@ export default function ChatsPage() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleAcceptRequest(request.id)}
-                            className="px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                            className="px-4 py-2 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                           >
                             Accept
                           </button>
@@ -1422,8 +1431,8 @@ export default function ChatsPage() {
       <Dialog open={isViewEventsDialogOpen} onOpenChange={setIsViewEventsDialogOpen}>
         <DialogContent className="max-w-[700px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl text-foreground">Group Events</DialogTitle>
-            <DialogDescription className="text-sm font-base text-foreground/60 mt-2">
+            <DialogTitle className="font-heading text-2xl text-[var(--text)]">Group Events</DialogTitle>
+            <DialogDescription className="text-sm font-base text-[var(--text-secondary)] mt-2">
               View and respond to upcoming group events.
             </DialogDescription>
           </DialogHeader>
@@ -1440,17 +1449,17 @@ export default function ChatsPage() {
             {!loadingEvents && (
               <div className="space-y-4">
                 {events.length === 0 ? (
-                  <p className="text-foreground/60 text-center p-8 font-base">
+                  <p className="text-[var(--text-secondary)] text-center p-8 font-base">
                     No events yet. Create the first one!
                   </p>
                 ) : (
                   events.map((event) => (
-                    <div key={event.id} className="p-4 rounded-base bg-secondary-background border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
+                    <div key={event.id} className="p-4 rounded-base bg-[var(--foreground)] border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
                       {/* Event Header */}
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
-                          <h3 className="font-heading text-lg text-foreground">{event.title}</h3>
-                          <p className="text-sm font-base text-foreground/60 mt-1">
+                          <h3 className="font-heading text-lg text-[var(--text)]">{event.title}</h3>
+                          <p className="text-sm font-base text-[var(--text-secondary)] mt-1">
                             {formatEventTime(event.event_time)}
                           </p>
                         </div>
@@ -1458,11 +1467,11 @@ export default function ChatsPage() {
 
                       {/* Event Description */}
                       {event.description && (
-                        <p className="text-sm font-base text-foreground/80">{event.description}</p>
+                        <p className="text-sm font-base text-[var(--text-secondary)]">{event.description}</p>
                       )}
 
                       {/* Response Counts */}
-                      <div className="flex gap-3 text-sm font-base text-foreground/70">
+                      <div className="flex gap-3 text-sm font-base text-[var(--text)]/70">
                         <span>
                           ✓ Going: {event.going_count}
                         </span>
@@ -1480,8 +1489,8 @@ export default function ChatsPage() {
                           onClick={() => handleRSVP(event.id, 'going')}
                           className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                             event.user_response === 'going'
-                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                              ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                           }`}
                         >
                           {event.user_response === 'going' ? '✓ Going' : 'Going'}
@@ -1490,8 +1499,8 @@ export default function ChatsPage() {
                           onClick={() => handleRSVP(event.id, 'maybe')}
                           className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                             event.user_response === 'maybe'
-                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                              ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                           }`}
                         >
                           {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
@@ -1500,8 +1509,8 @@ export default function ChatsPage() {
                           onClick={() => handleRSVP(event.id, 'not_going')}
                           className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                             event.user_response === 'not_going'
-                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                              ? 'bg-main text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-[var(--text)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                           }`}
                         >
                           {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}

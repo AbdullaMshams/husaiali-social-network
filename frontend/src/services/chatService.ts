@@ -43,6 +43,7 @@ export interface GroupMember {
   firstName: string;
   lastName: string;
   email: string;
+  nickname?: string;
 }
 
 export interface GroupMembersResponse {
@@ -54,8 +55,8 @@ export interface PrivateChat {
   user_id: number;
   first_name: string;
   last_name: string;
-  nickname: string;
-  avatar_path: string;
+  nickname?: string;
+  avatar_path?: string;
   last_message: string;
   last_message_time: string;
   last_sender_id: number;

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from '@/context/AuthContext';
+import { ThemeProvider } from '@/contexts/ThemeContext';
+import ThemeToggleButton from '@/components/ThemeToggleButton';
 import { Toaster } from 'sonner';
 import "./globals.css";
 
@@ -28,23 +30,26 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        {/* 🔑 Wrap the entire application content */}
-        <AuthProvider>
-          {children}
-        </AuthProvider>
-        <Toaster
-          position="bottom-right"
-          toastOptions={{
-            classNames: {
-              toast: '!border-4 !border-border !rounded-base !shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] !bg-main',
-              title: '!font-heading !text-main-foreground',
-              description: '!font-base !text-main-foreground/80',
-              success: '!bg-main !text-main-foreground',
-              error: '!bg-main !text-main-foreground',
-              info: '!bg-main !text-main-foreground',
-            },
-          }}
-        />
+        {/* Theme & Auth Providers */}
+        <ThemeProvider>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+          <ThemeToggleButton />
+          <Toaster
+            position="bottom-right"
+            toastOptions={{
+              classNames: {
+                toast: '!border-4 !border-border !rounded-base !shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] !bg-main',
+                title: '!font-heading !text-[var(--background)]',
+                description: '!font-base !text-[var(--background)]/80',
+                success: '!bg-main !text-[var(--background)]',
+                error: '!bg-main !text-[var(--background)]',
+                info: '!bg-main !text-[var(--background)]',
+              },
+            }}
+          />
+        </ThemeProvider>
       </body>
     </html>
   );

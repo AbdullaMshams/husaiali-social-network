@@ -62,10 +62,10 @@ export default function LoginPage() {
               <div className="w-full max-w-md">
                 {/* Header */}
                 <div className="mb-6">
-                  <h1 className="text-4xl font-heading text-foreground">
+                  <h1 className="text-4xl font-heading text-[var(--text)]">
                     Welcome Back
                   </h1>
-                  <p className="mt-2 text-foreground/70 font-base">
+                  <p className="mt-2 text-[var(--text)]/70 font-base">
                     Sign in to your account
                   </p>
                 </div>

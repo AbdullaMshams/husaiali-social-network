@@ -17,6 +17,7 @@ export interface GroupMember {
   email: string;
   firstName: string;
   lastName: string;
+  nickname?: string;
 }
 
 export interface GroupDetails {

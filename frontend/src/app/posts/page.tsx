@@ -286,14 +286,14 @@ export default function PostsPage() {
         </div>
       ) : !user ? (
         <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="max-w-md w-full p-8 bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-          <h1 className="text-3xl font-heading text-foreground mb-4">Posts</h1>
-          <p className="text-foreground/80 font-base mb-6">
+        <div className="max-w-md w-full p-8 bg-[var(--foreground)] border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+          <h1 className="text-3xl font-heading text-[var(--text)] mb-4">Posts</h1>
+          <p className="text-[var(--text-secondary)] font-base mb-6">
             You need to be logged in to view and create posts.
           </p>
           <a
             href="/login"
-            className="inline-block px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+            className="inline-block px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
           >
             Go to Login
           </a>
@@ -303,12 +303,12 @@ export default function PostsPage() {
         <div className="min-h-screen bg-background p-6">
       {/* Recent Chats Card - Fixed Top Right */}
       <div className="fixed top-6 right-6 w-80 z-10">
-        <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+        <div className="bg-[var(--foreground)] border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)] p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-heading text-foreground">Recent Chats</h2>
+            <h2 className="text-xl font-heading text-[var(--text)]">Recent Chats</h2>
             <button
               onClick={() => router.push('/chats')}
-              className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+              className="text-xs font-base text-[var(--text-secondary)] hover:text-[var(--text)] underline"
             >
               View All
             </button>
@@ -319,7 +319,7 @@ export default function PostsPage() {
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
             </div>
           ) : recentChats.length === 0 ? (
-            <p className="text-foreground/60 text-center p-4 font-base text-sm">
+            <p className="text-[var(--text-secondary)] text-center p-4 font-base text-sm">
               No recent chats
             </p>
           ) : (
@@ -349,10 +349,10 @@ export default function PostsPage() {
 
                   {/* Chat Info */}
                   <div className="flex-1 min-w-0 text-left">
-                    <h3 className="font-heading text-sm text-foreground truncate">
+                    <h3 className="font-heading text-sm text-[var(--text)] truncate">
                       {chat.title}
                     </h3>
-                    <p className="text-xs font-base text-foreground/60 truncate">
+                    <p className="text-xs font-base text-[var(--text-secondary)] truncate">
                       {chat.last_message || 'No messages'}
                     </p>
                   </div>
@@ -366,9 +366,9 @@ export default function PostsPage() {
           <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-4xl font-heading text-foreground">Posts</h1>
+          <h1 className="text-4xl font-heading text-[var(--text)]">Posts</h1>
           <div className="flex items-center gap-3">
-            <span className="text-sm font-base text-foreground/60">
+            <span className="text-sm font-base text-[var(--text-secondary)]">
               {user?.email || user?.firstName}
             </span>
             <button
@@ -383,20 +383,20 @@ export default function PostsPage() {
         {/* Create Post Form */}
         <form
           onSubmit={onSubmit}
-          className="p-6 bg-secondary-background border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)]"
+          className="p-6 bg-[var(--foreground)] border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)]"
         >
-          <h3 className="text-2xl font-heading text-foreground mb-4">Create a Post</h3>
+          <h3 className="text-2xl font-heading text-[var(--text)] mb-4">Create a Post</h3>
           <div className="space-y-4">
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="What's on your mind?"
               rows={4}
-              className="w-full px-4 py-3 bg-background text-foreground border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              className="w-full px-4 py-3 bg-background text-[var(--text)] border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none"
             />
 
             <div className="flex gap-4 items-center">
-              <label className="flex items-center gap-2 font-base text-foreground">
+              <label className="flex items-center gap-2 font-base text-[var(--text)]">
                 <span className="font-heading">Visibility:</span>
                 <select
                   value={visibility}
@@ -418,12 +418,12 @@ export default function PostsPage() {
 
             {visibility === 'private' && (
               <div className="space-y-2">
-                <p className="font-heading text-sm text-foreground">
+                <p className="font-heading text-sm text-[var(--text)]">
                   Choose which followers can see this post:
                 </p>
                 <div className="max-h-40 overflow-y-auto border-2 border-border rounded-base bg-background p-2">
                   {followers.length === 0 ? (
-                    <p className="text-xs font-base text-foreground/60">
+                    <p className="text-xs font-base text-[var(--text-secondary)]">
                       You have no followers yet.
                     </p>
                   ) : (
@@ -435,7 +435,7 @@ export default function PostsPage() {
                         const checked = allowedFollowerIds.includes(f.id);
                         return (
                           <li key={f.id}>
-                            <label className="flex items-center gap-2 text-sm font-base text-foreground/80">
+                            <label className="flex items-center gap-2 text-sm font-base text-[var(--text-secondary)]">
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -472,7 +472,7 @@ export default function PostsPage() {
                 <button
                   type="button"
                   onClick={() => setImage(null)}
-                  className="ml-3 text-sm font-base text-foreground/60 hover:text-foreground underline"
+                  className="ml-3 text-sm font-base text-[var(--text-secondary)] hover:text-[var(--text)] underline"
                 >
                   Remove
                 </button>
@@ -483,7 +483,7 @@ export default function PostsPage() {
               <button
                 type="submit"
                 disabled={loading || (!content.trim() && !image)}
-                className="px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                className="px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
               >
                 {loading ? 'Posting...' : 'Post'}
               </button>

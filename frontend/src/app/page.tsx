@@ -214,10 +214,10 @@ export default function HomePage() {
           <div className="max-w-7xl mx-auto">
             {/* Header - Above both columns */}
             <div className="flex items-center justify-between mb-6">
-              <h1 className="text-4xl font-heading text-foreground">Home Feed</h1>
+              <h1 className="text-4xl font-heading text-[var(--text)]">Home Feed</h1>
               {currentUser && (
                 <Link href="/posts">
-                  <button className="px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
+                  <button className="px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
                     Create Post
                   </button>
                 </Link>
@@ -245,11 +245,11 @@ export default function HomePage() {
 
             {/* Empty State */}
             {!loading && posts.length === 0 && !error && (
-              <div className="p-12 text-center bg-secondary-background border-4 border-border rounded-base shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
-                <p className="text-foreground/60 font-base text-lg">No posts yet. Be the first to post!</p>
+              <div className="p-12 text-center bg-[var(--foreground)] border-4 border-border rounded-base shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
+                <p className="text-[var(--text-secondary)] font-base text-lg">No posts yet. Be the first to post!</p>
                 {currentUser && (
                   <Link href="/posts">
-                    <button className="mt-6 px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
+                    <button className="mt-6 px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
                       Create Your First Post
                     </button>
                   </Link>
@@ -270,16 +270,16 @@ export default function HomePage() {
                       <div className="flex items-center justify-between pb-4 border-b-2 border-border/30">
                         <div className="flex items-center gap-4">
                           {/* User Avatar */}
-                          <div className="w-12 h-12 bg-main rounded-base border-2 border-border flex items-center justify-center font-heading font-bold text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]">
+                          <div className="w-12 h-12 bg-main rounded-base border-2 border-border flex items-center justify-center font-heading font-bold text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]">
                             {post.user?.first_name?.[0]}
                             {post.user?.last_name?.[0]}
                           </div>
                           {/* User Info */}
                           <div>
-                            <p className="font-heading text-foreground">
+                            <p className="font-heading text-[var(--text)]">
                               {post.user?.first_name} {post.user?.last_name}
                             </p>
-                            <p className="text-xs font-base text-foreground/60">
+                            <p className="text-xs font-base text-[var(--text-secondary)]">
                               @{post.user?.nickname || `user_${post.user_id}`}
                             </p>
                           </div>
@@ -304,7 +304,7 @@ export default function HomePage() {
 
                       {/* Post Content */}
                       {post.content && (
-                        <p className="font-base text-foreground whitespace-pre-wrap text-base leading-relaxed">
+                        <p className="font-base text-[var(--text)] whitespace-pre-wrap text-base leading-relaxed">
                           {post.content}
                         </p>
                       )}
@@ -321,7 +321,7 @@ export default function HomePage() {
                       )}
 
                       {/* Post Footer */}
-                      <div className="pt-4 border-t-2 border-border/30 flex items-center justify-between text-xs text-foreground/60 font-base">
+                      <div className="pt-4 border-t-2 border-border/30 flex items-center justify-between text-xs text-[var(--text-secondary)] font-base">
                         <time>
                           {new Date(post.created_at).toLocaleDateString('en-US', {
                             year: 'numeric',
@@ -331,7 +331,7 @@ export default function HomePage() {
                             minute: '2-digit',
                           })}
                         </time>
-                        <button className="px-3 py-1 border-2 border-border rounded-base hover:bg-main hover:text-main-foreground transition-colors font-heading">
+                        <button className="px-3 py-1 border-2 border-border rounded-base hover:bg-main hover:text-[var(--background)] transition-colors font-heading">
                           Like
                         </button>
                       </div>
@@ -346,12 +346,12 @@ export default function HomePage() {
               {currentUser && (
                 <div className="hidden lg:block w-80 sticky top-6 self-start space-y-6">
                   {/* Recent Chats Card */}
-                  <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+                  <div className="bg-[var(--foreground)] border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)] p-4">
                     <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xl font-heading text-foreground">Recent Chats</h2>
+                      <h2 className="text-xl font-heading text-[var(--text)]">Recent Chats</h2>
                       <button
                         onClick={() => router.push('/chats')}
-                        className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+                        className="text-xs font-base text-[var(--text-secondary)] hover:text-[var(--text)] underline"
                       >
                         View All
                       </button>
@@ -362,7 +362,7 @@ export default function HomePage() {
                         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
                       </div>
                     ) : recentChats.length === 0 ? (
-                      <p className="text-foreground/60 text-center p-4 font-base text-sm">
+                      <p className="text-[var(--text-secondary)] text-center p-4 font-base text-sm">
                         No recent chats
                       </p>
                     ) : (
@@ -402,10 +402,10 @@ export default function HomePage() {
 
                             {/* Chat Info */}
                             <div className="flex-1 min-w-0 text-left">
-                              <h3 className="font-heading text-sm text-foreground truncate">
+                              <h3 className="font-heading text-sm text-[var(--text)] truncate">
                                 {chat.title}
                               </h3>
-                              <p className="text-xs font-base text-foreground/60 truncate">
+                              <p className="text-xs font-base text-[var(--text-secondary)] truncate">
                                 {chat.last_message || 'No messages'}
                               </p>
                             </div>
@@ -416,12 +416,12 @@ export default function HomePage() {
                   </div>
 
                   {/* Popular Communities Card */}
-                  <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+                  <div className="bg-[var(--foreground)] border-4 border-border rounded-base shadow-[6px_6px_0px_0px_rgba(0,0,0,0.3)] p-4">
                     <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xl font-heading text-foreground">Popular Communities</h2>
+                      <h2 className="text-xl font-heading text-[var(--text)]">Popular Communities</h2>
                       <button
                         onClick={() => router.push('/groups')}
-                        className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+                        className="text-xs font-base text-[var(--text-secondary)] hover:text-[var(--text)] underline"
                       >
                         View All
                       </button>
@@ -432,7 +432,7 @@ export default function HomePage() {
                         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
                       </div>
                     ) : popularCommunities.length === 0 ? (
-                      <p className="text-foreground/60 text-center p-4 font-base text-sm">
+                      <p className="text-[var(--text-secondary)] text-center p-4 font-base text-sm">
                         No communities yet
                       </p>
                     ) : (
@@ -440,7 +440,7 @@ export default function HomePage() {
                         {popularCommunities.map((group) => (
                           <Popover key={group.id}>
                             <PopoverTrigger asChild>
-                              <div className="relative cursor-pointer bg-[#2b2d31] rounded-lg overflow-hidden border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all duration-200">
+                              <div className="relative cursor-pointer bg-[var(--foreground)] rounded-lg overflow-hidden border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all duration-200">
                                 {/* Banner Image */}
                                 <div className="relative h-[60px] bg-gradient-to-br from-orange-500 to-orange-600">
                                   {group.cover_image && (
@@ -453,7 +453,7 @@ export default function HomePage() {
                                 </div>
 
                                 {/* Square Icon Overlay */}
-                                <div className="absolute top-[36px] left-3 w-10 h-10 rounded-base border-4 border-[#2b2d31] bg-main flex items-center justify-center overflow-hidden">
+                                <div className="absolute top-[36px] left-3 w-10 h-10 rounded-base border-4 border-[var(--foreground)] bg-main flex items-center justify-center overflow-hidden">
                                   {group.logo_image ? (
                                     <img
                                       src={`http://localhost:8082${group.logo_image}`}
@@ -461,7 +461,7 @@ export default function HomePage() {
                                       className="w-full h-full object-cover"
                                     />
                                   ) : (
-                                    <span className="text-main-foreground font-heading text-sm">
+                                    <span className="text-[var(--background)] font-heading text-sm">
                                       {getGroupInitials(group.title)}
                                     </span>
                                   )}
@@ -469,10 +469,10 @@ export default function HomePage() {
 
                                 {/* Content Section */}
                                 <div className="p-3 pt-6">
-                                  <h3 className="font-heading text-sm text-white mb-1 truncate">
+                                  <h3 className="font-heading text-sm text-[var(--text)] mb-1 truncate">
                                     {group.title}
                                   </h3>
-                                  <div className="flex items-center gap-2 text-xs text-gray-400">
+                                  <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                                     <div className="flex items-center gap-1">
                                       <div className="w-2 h-2 rounded-full bg-main"></div>
                                       <span>{group.member_count} {group.member_count === 1 ? 'member' : 'members'}</span>
@@ -484,18 +484,18 @@ export default function HomePage() {
                             <PopoverContent className="w-64 bg-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
                               <div className="space-y-3">
                                 <div>
-                                  <h3 className="font-heading text-lg text-foreground mb-1">{group.title}</h3>
-                                  <p className="text-xs font-base text-foreground/60">
+                                  <h3 className="font-heading text-lg text-[var(--text)] mb-1">{group.title}</h3>
+                                  <p className="text-xs font-base text-[var(--text-secondary)]">
                                     {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
                                   </p>
                                 </div>
-                                <p className="text-sm font-base text-foreground/80">
+                                <p className="text-sm font-base text-[var(--text-secondary)]">
                                   {group.description}
                                 </p>
                                 <button
                                   onClick={() => handleJoinRequest(group.id)}
                                   disabled={joiningGroupId === group.id}
-                                  className="w-full px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed"
+                                  className="w-full px-4 py-2 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                   {joiningGroupId === group.id ? 'Sending Request...' : 'Request to Join'}
                                 </button>

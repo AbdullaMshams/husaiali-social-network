@@ -53,10 +53,10 @@ export default function RegisterPage() {
               <div className="w-full max-w-md">
                 {/* Header */}
                 <div className="mb-6">
-                  <h1 className="text-4xl font-heading text-foreground">
+                  <h1 className="text-4xl font-heading text-[var(--text)]">
                     Join Us
                   </h1>
-                  <p className="mt-2 text-foreground/70 font-base">
+                  <p className="mt-2 text-[var(--text)]/70 font-base">
                     Create your social network account
                   </p>
                 </div>
