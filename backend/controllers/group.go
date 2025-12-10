@@ -761,3 +761,206 @@ func HandleDeclineInvitation(db *sql.DB) http.HandlerFunc {
 		})
 	}
 }
+
+// HandleDeleteGroup allows the owner to delete a group
+func HandleDeleteGroup(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Methods", "DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Only DELETE allowed
+		if r.Method != http.MethodDelete {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Get authenticated user ID from session
+		userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("DeleteGroup: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
+
+		// Extract group ID from URL path
+		// Expecting URL like: /api/groups/{id}
+		path := strings.TrimPrefix(r.URL.Path, "/api/groups/")
+		groupID, err := strconv.Atoi(path)
+		if err != nil {
+			http.Error(w, `{"error":"invalid group ID"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Delete the group
+		err = models.DeleteGroup(db, groupID, userID)
+		if err != nil {
+			log.Printf("HandleDeleteGroup: failed to delete group: %v", err)
+			http.Error(w, fmt.Sprintf(`{"error":"%s"}`, err.Error()), http.StatusForbidden)
+			return
+		}
+
+		// Success response
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"message": "Group deleted successfully",
+		})
+	}
+}
+
+// HandleLeaveGroup allows a member to leave a group
+func HandleLeaveGroup(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Only POST allowed
+		if r.Method != http.MethodPost {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Get authenticated user ID from session
+		userID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("LeaveGroup: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
+
+		// Extract group ID from URL path
+		// Expecting URL like: /api/groups/{id}/leave
+		path := strings.TrimPrefix(r.URL.Path, "/api/groups/")
+		path = strings.TrimSuffix(path, "/leave")
+		groupID, err := strconv.Atoi(path)
+		if err != nil {
+			http.Error(w, `{"error":"invalid group ID"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Check if user is the owner
+		group, err := models.GetGroupByID(db, groupID)
+		if err != nil || group == nil {
+			http.Error(w, `{"error":"group not found"}`, http.StatusNotFound)
+			return
+		}
+
+		if group.OwnerID == userID {
+			http.Error(w, `{"error":"group owner cannot leave the group"}`, http.StatusForbidden)
+			return
+		}
+
+		// Remove the user from the group
+		err = models.RemoveGroupMember(db, groupID, userID)
+		if err != nil {
+			log.Printf("HandleLeaveGroup: failed to leave group: %v", err)
+			http.Error(w, `{"error":"failed to leave group"}`, http.StatusInternalServerError)
+			return
+		}
+
+		// Success response
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"message": "Left group successfully",
+		})
+	}
+}
+
+// HandleKickMember allows the owner to kick a member from the group
+func HandleKickMember(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		// Handle CORS preflight
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// Only POST allowed
+		if r.Method != http.MethodPost {
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+			return
+		}
+
+		// Get authenticated user ID from session
+		ownerID, err := GetAuthenticatedUserID(db, r)
+		if err != nil {
+			log.Printf("KickMember: authentication required: %v", err)
+			http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+			return
+		}
+
+		// Extract group ID from URL path
+		// Expecting URL like: /api/groups/{id}/kick
+		path := strings.TrimPrefix(r.URL.Path, "/api/groups/")
+		path = strings.TrimSuffix(path, "/kick")
+		groupID, err := strconv.Atoi(path)
+		if err != nil {
+			http.Error(w, `{"error":"invalid group ID"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Parse JSON body for user_id to kick
+		var data struct {
+			UserID int `json:"user_id"`
+		}
+
+		if err = json.NewDecoder(r.Body).Decode(&data); err != nil {
+			http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+			return
+		}
+
+		if data.UserID == 0 {
+			http.Error(w, `{"error":"user_id is required"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Verify that the authenticated user is the group owner
+		group, err := models.GetGroupByID(db, groupID)
+		if err != nil || group == nil {
+			http.Error(w, `{"error":"group not found"}`, http.StatusNotFound)
+			return
+		}
+
+		if group.OwnerID != ownerID {
+			http.Error(w, `{"error":"only the group owner can kick members"}`, http.StatusForbidden)
+			return
+		}
+
+		// Prevent owner from kicking themselves
+		if data.UserID == ownerID {
+			http.Error(w, `{"error":"cannot kick yourself"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Remove the member from the group
+		err = models.RemoveGroupMember(db, groupID, data.UserID)
+		if err != nil {
+			log.Printf("HandleKickMember: failed to kick member: %v", err)
+			http.Error(w, `{"error":"failed to kick member"}`, http.StatusInternalServerError)
+			return
+		}
+
+		// Success response
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"message": "Member kicked successfully",
+		})
+	}
+}

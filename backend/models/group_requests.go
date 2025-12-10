@@ -29,6 +29,14 @@ func CreateJoinRequest(db *sql.DB, groupID, userID int) error {
 		return fmt.Errorf("failed to check existing requests: %v", err)
 	}
 
+	// Delete any old join requests (accepted, declined, etc.) for this user/group combination
+	// This handles cases where the user was previously in the group and left or was kicked
+	deleteOldQuery := `DELETE FROM group_requests WHERE group_id = ? AND user_id = ? AND status != 'pending'`
+	_, err = db.Exec(deleteOldQuery, groupID, userID)
+	if err != nil {
+		return fmt.Errorf("failed to clean up old requests: %v", err)
+	}
+
 	// No pending request found, create a new one
 	query := `
 INSERT INTO group_requests (group_id, user_id, status, created_at)

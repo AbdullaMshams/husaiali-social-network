@@ -2,14 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import * as groupService from '@/services/groupService';
-import type { Group, GroupDetails, JoinRequest, Invitation } from '@/services/groupService';
+import type { Group, GroupDetails, Invitation } from '@/services/groupService';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
-import { CheckCircle2, XCircle, ChevronsUpDown, Check, Search } from 'lucide-react';
+import { ChevronsUpDown, Check, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
@@ -32,14 +33,11 @@ const currentUserId = user?.id;
   const [groups, setGroups] = useState<Group[] | null>(null);
 
   const [selectedGroup, setSelectedGroup] = useState<GroupDetails | null>(null);
-  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [newGroupTitle, setNewGroupTitle] = useState('');
   const [newGroupDescription, setNewGroupDescription] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterValue, setFilterValue] = useState('latest');
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,7 +86,7 @@ const currentUserId = user?.id;
       console.log('📊 Member counts:', data.map(g => ({ title: g.title, member_count: g.member_count })));
       setGroups(data);
     } catch (err) {
-      setError('Failed to load groups');
+      console.error('Failed to load groups:', err);
     }
   };
 
@@ -124,8 +122,6 @@ const currentUserId = user?.id;
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
-    setSuccess('');
 
     try {
       await groupService.createGroup(newGroupTitle, newGroupDescription, coverImage || undefined, logoImage || undefined);
@@ -138,7 +134,7 @@ const currentUserId = user?.id;
       setCoverImagePreview(null);
       setLogoImage(null);
       setLogoImagePreview(null);
-      setShowCreateForm(false);
+      setDialogOpen(false);
       loadGroups();
     } catch (err) {
       toast.error('Failed to create group', {
@@ -150,93 +146,55 @@ const currentUserId = user?.id;
   };
 
   const handleViewGroup = async (groupId: number) => {
-    setError('');
     try {
       const details = await groupService.getGroupDetails(groupId);
       console.log('📊 Group Details:', details);
       console.log('👥 Members:', details.members);
       console.log('👤 Current User ID:', currentUserId);
       setSelectedGroup(details);
-
-      // If user is owner, load join requests
-      if (details.group.owner_id === currentUserId) {
-        try {
-          const requests = await groupService.getGroupRequests(groupId);
-          setJoinRequests(requests.filter(req => req.status === 'pending'));
-        } catch (err) {
-          console.error('Failed to load requests');
-          setJoinRequests([]);
-        }
-      } else {
-        setJoinRequests([]);
-      }
     } catch (err) {
-      setError('Failed to load group details');
+      console.error('Failed to load group details:', err);
     }
   };
 
   const handleJoinGroup = async (groupId: number) => {
-    setError('');
-    setSuccess('');
     try {
       await groupService.requestJoinGroup(groupId);
-      setSuccess('Join request sent!');
+      toast.success('Join request sent!', {
+        description: 'The group owner will review your request.',
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('already a member')) {
-        setError('You are already a member of this group');
+        toast.error('Already a member', {
+          description: 'You are already a member of this group.',
+        });
       } else {
-        setError('Failed to send join request. You may have already requested to join.');
+        toast('Request already sent', {
+          description: 'Your join request is pending approval from the group owner.',
+        });
       }
     }
   };
 
-  const handleAcceptRequest = async (requestId: number) => {
-    setError('');
-    setSuccess('');
-    try {
-      await groupService.acceptJoinRequest(requestId);
-      setSuccess('Request accepted!');
-      if (selectedGroup) handleViewGroup(selectedGroup.group.id);
-    } catch (err) {
-      setError('Failed to accept request');
-    }
-  };
-
-  const handleDeclineRequest = async (requestId: number) => {
-    setError('');
-    setSuccess('');
-    try {
-      await groupService.declineJoinRequest(requestId);
-      setSuccess('Request declined');
-      if (selectedGroup) handleViewGroup(selectedGroup.group.id);
-    } catch (err) {
-      setError('Failed to decline request');
-    }
-  };
-
   const handleAcceptInvitation = async (invitationId: number) => {
-    setError('');
-    setSuccess('');
     try {
       await groupService.acceptInvitation(invitationId);
-      setSuccess('Invitation accepted!');
+      toast.success('Invitation accepted!');
       loadInvitations();
       loadGroups();
     } catch (err) {
-      setError('Failed to accept invitation');
+      toast.error('Failed to accept invitation');
     }
   };
 
   const handleDeclineInvitation = async (invitationId: number) => {
-    setError('');
-    setSuccess('');
     try {
       await groupService.declineInvitation(invitationId);
-      setSuccess('Invitation declined');
+      toast.success('Invitation declined');
       loadInvitations();
     } catch (err) {
-      setError('Failed to decline invitation');
+      toast.error('Failed to decline invitation');
     }
   };
 
@@ -296,50 +254,19 @@ const currentUserId = user?.id;
               </PopoverContent>
             </Popover>
 
-            <button
-              onClick={() => setShowCreateForm(!showCreateForm)}
-              className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
-            >
-              {showCreateForm ? '✕ Cancel' : '+ Create Group'}
-            </button>
-          </div>
-        </div>
-
-        {/* Search Bar */}
-        <div className="mb-6">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-foreground/50" />
-            <Input
-              type="text"
-              placeholder="Search groups by name or description..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 shadow-shadow"
-            />
-          </div>
-        </div>
-
-        {/* Notifications */}
-        {error && (
-          <Alert variant="destructive" className="mb-6">
-            <XCircle />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {success && (
-          <Alert className="mb-6 bg-green-400">
-            <CheckCircle2 />
-            <AlertDescription>{success}</AlertDescription>
-          </Alert>
-        )}
-
-        {/* Create Group Form */}
-        {showCreateForm && (
-          <div className="bg-main border-4 border-border rounded-base p-6 mb-6 shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-            <h2 className="text-2xl font-heading text-main-foreground mb-6">Create New Group</h2>
-            <form onSubmit={handleCreateGroup} className="space-y-6">
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <DialogTrigger asChild>
+                <button className="bg-main text-main-foreground px-6 py-3 rounded-base font-base border-2 border-border shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all">
+                  + Create Group
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Create New Group</DialogTitle>
+                </DialogHeader>
+                <form onSubmit={handleCreateGroup} className="space-y-6">
               <div>
-                <label className="block text-main-foreground font-heading mb-3 text-lg">Group Name</label>
+                <label className="block text-foreground font-heading mb-3 text-lg">Group Name</label>
                 <input
                   type="text"
                   value={newGroupTitle}
@@ -353,7 +280,7 @@ const currentUserId = user?.id;
                 />
               </div>
               <div>
-                <label className="block text-main-foreground font-heading mb-3 text-lg">Description</label>
+                <label className="block text-foreground font-heading mb-3 text-lg">Description</label>
                 <textarea
                   value={newGroupDescription}
                   onChange={(e) => setNewGroupDescription(e.target.value)}
@@ -368,8 +295,8 @@ const currentUserId = user?.id;
 
               {/* Cover Image Upload */}
               <div>
-                <label className="block text-main-foreground font-heading mb-3 text-lg">Cover Image (Optional)</label>
-                <p className="text-xs text-main-foreground/80 font-base mb-3">Banner image displayed at the top of the group card</p>
+                <label className="block text-foreground font-heading mb-3 text-lg">Cover Image (Optional)</label>
+                <p className="text-xs text-foreground/70 font-base mb-3">Banner image displayed at the top of the group card</p>
                 <div className="relative">
                   <input
                     type="file"
@@ -411,8 +338,8 @@ const currentUserId = user?.id;
 
               {/* Logo Image Upload */}
               <div>
-                <label className="block text-main-foreground font-heading mb-3 text-lg">Logo Image (Optional)</label>
-                <p className="text-xs text-main-foreground/80 font-base mb-3">Circular icon displayed on the group card (replaces initials)</p>
+                <label className="block text-foreground font-heading mb-3 text-lg">Logo Image (Optional)</label>
+                <p className="text-xs text-foreground/70 font-base mb-3">Circular icon displayed on the group card (replaces initials)</p>
                 <div className="relative">
                   <input
                     type="file"
@@ -452,20 +379,36 @@ const currentUserId = user?.id;
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-background text-foreground px-8 py-4 rounded-base font-heading text-lg
-                         border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]
-                         hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]
-                         active:translate-x-[6px] active:translate-y-[6px] active:shadow-none
-                         transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0"
-              >
-                {loading ? '⏳ Creating Group...' : '✨ Create Group'}
-              </button>
-            </form>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-background text-foreground px-8 py-4 rounded-base font-heading text-lg
+                             border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]
+                             hover:translate-x-[3px] hover:translate-y-[3px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)]
+                             active:translate-x-[6px] active:translate-y-[6px] active:shadow-none
+                             transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0"
+                  >
+                    {loading ? 'Creating Group...' : 'Create Group'}
+                  </button>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
-        )}
+        </div>
+
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-foreground/50" />
+            <Input
+              type="text"
+              placeholder="Search groups by name or description..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 shadow-shadow"
+            />
+          </div>
+        </div>
 
         {/* Invitations Section */}
         {invitations.length > 0 && (
@@ -518,8 +461,8 @@ const currentUserId = user?.id;
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {sortedGroups.map(group => (
-                <Popover key={group.id} onOpenChange={(open) => { if (open) handleViewGroup(group.id) }}>
-                  <PopoverTrigger asChild>
+                <HoverCard key={group.id} onOpenChange={(open) => { if (open) handleViewGroup(group.id) }}>
+                  <HoverCardTrigger asChild>
                     <div className="relative group">
                       {/* Discord-style Server Card with Neobrutalism */}
                       <div
@@ -588,71 +531,49 @@ const currentUserId = user?.id;
                         </div>
                       </div>
                     </div>
-                  </PopoverTrigger>
+                  </HoverCardTrigger>
 
-                  <PopoverContent className="w-96 p-0" align="start" sideOffset={8}>
+                  <HoverCardContent className="w-64 p-4" align="start" sideOffset={8}>
                     {selectedGroup?.group.id === group.id ? (
-                      <div className="p-6 space-y-4">
-                        {/* Group Title */}
-                        <div>
-                          <h3 className="text-2xl font-heading text-foreground mb-2">{selectedGroup.group.title}</h3>
-                          <p className="text-foreground/70 font-base text-sm">{selectedGroup.group.description}</p>
-                        </div>
+                      <div className="space-y-3">
+                        {(() => {
+                          const isGroupOwner = isOwner(selectedGroup.group);
+                          const isMember = isMemberOfSelectedGroup();
 
-                        {/* Members List */}
-                        <div>
-                          <h4 className="font-heading text-foreground mb-2 text-sm">
-                            Members ({selectedGroup.members?.length || 0})
-                          </h4>
-                          <div className="space-y-1 max-h-32 overflow-y-auto border-2 border-border rounded-base p-2 bg-background">
-                            {selectedGroup.members && selectedGroup.members.length > 0 ? (
-                              selectedGroup.members.map((member, index) => {
-                                console.log(`Member ${index + 1}:`, member);
-                                return (
-                                  <div key={member.id} className="text-xs font-base text-foreground flex items-center gap-2 py-1">
-                                    <span>• {member.firstName || 'Unknown'} {member.lastName || 'User'} (ID: {member.id})</span>
-                                    {member.id === currentUserId && <span className="bg-main text-main-foreground px-1 rounded text-[10px]">You</span>}
-                                  </div>
-                                );
-                              })
-                            ) : (
-                              <p className="text-foreground/40 text-xs">No members yet</p>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex gap-2 pt-2 border-t-2 border-border">
-                          {(() => {
-                            const isGroupOwner = isOwner(selectedGroup.group);
-                            const isMember = isMemberOfSelectedGroup();
-
-                            if (isGroupOwner || isMember) {
-                              return (
-                                <Button asChild className="flex-1" size="sm">
+                          if (isGroupOwner || isMember) {
+                            return (
+                              <>
+                                <p className="text-sm font-base text-main-foreground text-center">
+                                  You are already a part of our community Horaay!
+                                </p>
+                                <Button asChild size="sm" className="w-full">
                                   <a href={`/chats?group_id=${selectedGroup.group.id}`}>
                                     💬 {isGroupOwner ? 'Open Chat' : 'Go to Chat'}
                                   </a>
                                 </Button>
-                              );
-                            } else {
-                              return (
-                                <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} className="flex-1" size="sm">
-                                  Join Group
+                              </>
+                            );
+                          } else {
+                            return (
+                              <>
+                                <p className="text-sm font-base text-main-foreground text-center">
+                                  Be a member of our community and join us!
+                                </p>
+                                <Button onClick={() => handleJoinGroup(selectedGroup.group.id)} size="sm" className="w-full">
+                                  Send Request!
                                 </Button>
-                              );
-                            }
-                          })()}
-                        </div>
+                              </>
+                            );
+                          }
+                        })()}
                       </div>
                     ) : (
-                      <div className="p-6 text-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground mx-auto mb-2"></div>
-                        <p className="text-foreground/60 text-sm font-base">Loading...</p>
+                      <div className="p-2 text-center">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-foreground mx-auto"></div>
                       </div>
                     )}
-                  </PopoverContent>
-                </Popover>
+                  </HoverCardContent>
+                </HoverCard>
               ))}
             </div>
           )}

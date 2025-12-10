@@ -28,6 +28,19 @@ func RemoveGroupMember(db *sql.DB, groupID, userID int) error {
 	if err != nil {
 		return fmt.Errorf("failed to remove group member: %v", err)
 	}
+
+	// Also delete any existing join requests for this user/group combination
+	// This allows the user to rejoin the group later if they want
+	deleteRequestsQuery := `
+		DELETE FROM group_requests
+		WHERE group_id = ? AND user_id = ?
+	`
+	_, err = db.Exec(deleteRequestsQuery, groupID, userID)
+	if err != nil {
+		// Log but don't fail the operation if request cleanup fails
+		fmt.Printf("Warning: failed to delete join requests: %v\n", err)
+	}
+
 	return nil
 }
 

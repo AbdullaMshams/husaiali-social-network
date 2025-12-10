@@ -196,3 +196,26 @@ export async function getMutualFollowers(userId: number): Promise<User[]> {
 
   return mutualFollowers;
 }
+
+// Delete a group (owner only)
+export async function deleteGroup(groupId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/${groupId}`, {
+    method: 'DELETE',
+  });
+}
+
+// Leave a group (member only)
+export async function leaveGroup(groupId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/${groupId}/leave`, {
+    method: 'POST',
+  });
+}
+
+// Kick a member from group (owner only)
+export async function kickMember(groupId: number, userId: number) {
+  return fetchWithAuth(`${API_BASE}/groups/${groupId}/kick`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: userId }),
+  });
+}

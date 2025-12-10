@@ -1,14 +1,21 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { format } from 'date-fns';
+import { Calendar as CalendarIcon } from 'lucide-react';
 import { getUserChats, getGroupMembers, getPrivateChats, type ChatGroup, type Message, type GroupMember, type PrivateChat } from '@/services/chatService';
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
-import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, type User, type JoinRequest } from '@/services/groupService';
+import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, deleteGroup, leaveGroup, kickMember, type User, type JoinRequest } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
+import { toast } from 'sonner';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 // Combined chat type for unified display
@@ -16,6 +23,7 @@ type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatT
 
 export default function ChatsPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [chats, setChats] = useState<ChatGroup[]>([]);
   const [privateChats, setPrivateChats] = useState<PrivateChat[]>([]);
   const [combinedChats, setCombinedChats] = useState<CombinedChat[]>([]);
@@ -36,12 +44,14 @@ export default function ChatsPage() {
 
   // Events state
   const [isEventsSheetOpen, setIsEventsSheetOpen] = useState(false);
+  const [isViewEventsDialogOpen, setIsViewEventsDialogOpen] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false);
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventDescription, setNewEventDescription] = useState('');
   const [newEventTime, setNewEventTime] = useState('');
+  const [newEventDate, setNewEventDate] = useState<Date | undefined>(undefined);
   const [creatingEvent, setCreatingEvent] = useState(false);
 
   // Invite state
@@ -58,6 +68,11 @@ export default function ChatsPage() {
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [showRequestsDialog, setShowRequestsDialog] = useState(false);
   const [loadingRequests, setLoadingRequests] = useState(false);
+
+  // AlertDialog state for confirmations
+  const [memberToKick, setMemberToKick] = useState<GroupMember | null>(null);
+  const [showDeleteGroupDialog, setShowDeleteGroupDialog] = useState(false);
+  const [showLeaveGroupDialog, setShowLeaveGroupDialog] = useState(false);
 
   // WebSocket connection
   useEffect(() => {
@@ -214,13 +229,18 @@ export default function ChatsPage() {
     }
   }, [searchParams, combinedChats]);
 
-  // Load group members and events when GROUP chat is selected (not for private chats)
+  // Load group members, events, and join requests when GROUP chat is selected (not for private chats)
   useEffect(() => {
     if (selectedChatId && selectedChatType === 'group') {
       loadGroupMembers(selectedChatId);
       loadGroupEvents(selectedChatId);
+      // Load join requests for admin
+      const selectedChat = combinedChats.find(chat => chat.id === selectedChatId);
+      if (selectedChat && selectedChat.chatType === 'group' && currentUser && selectedChat.owner_id === currentUser.id) {
+        loadJoinRequests(selectedChatId);
+      }
     }
-  }, [selectedChatId, selectedChatType]);
+  }, [selectedChatId, selectedChatType, currentUser, combinedChats]);
 
   const loadChats = async () => {
     try {
@@ -387,23 +407,35 @@ export default function ChatsPage() {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedChatId || !newEventTitle.trim() || !newEventTime) return;
+    if (!selectedChatId || !newEventTitle.trim() || !newEventDate) return;
+
+    // Check if the selected date is in the past
+    const now = new Date();
+    if (newEventDate < now) {
+      toast.error('Cannot create an event with a past date');
+      return;
+    }
 
     try {
       setCreatingEvent(true);
-      await createEvent(selectedChatId, newEventTitle, newEventDescription, newEventTime);
+      // Format date as ISO string for the backend
+      const formattedDateTime = newEventDate.toISOString();
+      await createEvent(selectedChatId, newEventTitle, newEventDescription, formattedDateTime);
 
       // Reset form
       setNewEventTitle('');
       setNewEventDescription('');
       setNewEventTime('');
+      setNewEventDate(undefined);
       setIsCreateEventOpen(false);
+
+      toast.success('Event created successfully');
 
       // Reload events
       await loadGroupEvents(selectedChatId);
     } catch (err) {
       console.error('Failed to create event:', err);
-      alert('Failed to create event');
+      toast.error('Failed to create event');
     } finally {
       setCreatingEvent(false);
     }
@@ -460,12 +492,12 @@ export default function ChatsPage() {
     try {
       setInviting(userId);
       await inviteToGroup(selectedChatId, userId);
-      alert('Invitation sent successfully!');
+      toast.success('Invitation sent successfully!');
       // Remove the invited user from the list
       setInvitableUsers(prev => prev.filter(user => user.id !== userId));
     } catch (err) {
       console.error('Failed to invite user:', err);
-      alert('Failed to send invitation');
+      toast.error('Failed to send invitation');
     } finally {
       setInviting(null);
     }
@@ -479,7 +511,7 @@ export default function ChatsPage() {
       setJoinRequests(requests.filter(req => req.status === 'pending'));
     } catch (err) {
       console.error('Failed to load join requests:', err);
-      alert('Failed to load join requests');
+      toast.error('Failed to load join requests');
     } finally {
       setLoadingRequests(false);
     }
@@ -493,10 +525,10 @@ export default function ChatsPage() {
       if (selectedChatId && selectedChatType === 'group') {
         loadGroupMembers(selectedChatId);
       }
-      alert('Request accepted!');
+      toast.success('Request accepted!');
     } catch (err) {
       console.error('Failed to accept request:', err);
-      alert('Failed to accept request');
+      toast.error('Failed to accept request');
     }
   };
 
@@ -505,10 +537,10 @@ export default function ChatsPage() {
     try {
       await declineJoinRequest(requestId);
       setJoinRequests(prev => prev.filter(req => req.id !== requestId));
-      alert('Request declined');
+      toast.success('Request declined');
     } catch (err) {
       console.error('Failed to decline request:', err);
-      alert('Failed to decline request');
+      toast.error('Failed to decline request');
     }
   };
 
@@ -530,16 +562,16 @@ export default function ChatsPage() {
       <PanelGroup direction="horizontal" className="h-full">
 
         {/* LEFT PANEL - Chat List + Messages (Side by Side) */}
-        <Panel defaultSize={60}>
+        <Panel defaultSize={80}>
           <PanelGroup direction="horizontal">
             {/* Groups List */}
-            <Panel defaultSize={35}>
+            <Panel defaultSize={25}>
               <div className="h-full border-r-2 border-border bg-background flex flex-col overflow-hidden">
                 <div className="p-4">
                   <div className="flex items-center justify-between">
                     <h1 className="text-2xl font-heading text-foreground">Chats</h1>
                     <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                      <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-main' : 'bg-red-500'}`}></div>
                       <span className="text-xs font-base text-foreground/60">
                         {isConnected ? 'Connected' : 'Disconnected'}
                       </span>
@@ -629,9 +661,9 @@ export default function ChatsPage() {
                               }
                             `}
                           >
-                            {/* Group Avatar */}
+                            {/* Chat Avatar */}
                             <div className="w-12 h-12 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
-                              {chat.cover_image ? (
+                              {chat.chatType === 'group' && chat.cover_image ? (
                                 <img
                                   src={`http://localhost:8082${chat.cover_image}`}
                                   alt={chat.title}
@@ -680,18 +712,45 @@ export default function ChatsPage() {
             <PanelResizeHandle className="w-2 bg-border hover:bg-border/80 transition-colors" />
 
             {/* Chat Messages Section */}
-            <Panel defaultSize={65}>
+            <Panel defaultSize={75}>
               <div className="h-full flex flex-col bg-background">
                 {selectedChat && (
                   <>
                     {/* Messages Header */}
-                    <div className="p-4 border-b-2 border-border bg-secondary-background flex-shrink-0">
-                      <h2 className="font-heading text-lg text-foreground">{selectedChat.title}</h2>
+                    <div className="p-4 border-b-2 border-border bg-secondary-background flex-shrink-0 flex items-center justify-between">
+                      <div>
+                        <h2 className="font-heading text-xl text-foreground">{selectedChat.title}</h2>
+                      </div>
                       {selectedChat.chatType === 'group' && (
-                        <p className="text-xs font-base text-foreground/60">{selectedChat.member_count} members</p>
-                      )}
-                      {selectedChat.chatType === 'private' && (
-                        <p className="text-xs font-base text-foreground/60">Private conversation</p>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <button className="w-10 h-10 flex items-center justify-center bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none text-2xl">
+                              +
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-48 p-2 bg-background border-2 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)]" align="end">
+                            <div className="space-y-1">
+                              <button
+                                onClick={() => {
+                                  toast.info('Create post feature coming soon!');
+                                }}
+                                className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                              >
+                                Create a post
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setIsCreateEventOpen(true);
+                                  setIsEventsSheetOpen(true);
+                                  if (selectedChatId) loadGroupEvents(selectedChatId);
+                                }}
+                                className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                              >
+                                Create an event
+                              </button>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       )}
                     </div>
 
@@ -706,27 +765,60 @@ export default function ChatsPage() {
                     <p className="text-foreground/60 font-base text-sm">No messages yet. Start the conversation!</p>
                   </div>
                 ) : (
-                  messages.map((msg, index) => (
-                    <div
-                      key={msg.message_id || index}
-                      className={`flex ${msg.from === currentUser?.id ? 'justify-end' : 'justify-start'}`}
-                    >
+                  messages.map((msg, index) => {
+                    // Find sender initials for avatar
+                    let senderInitials = '?';
+
+                    const isCurrentUser = msg.from === currentUser?.id;
+
+                    if (selectedChat?.chatType === 'group') {
+                      const sender = groupMembers.find(member => member.id === msg.from);
+                      if (sender) {
+                        senderInitials = `${sender.firstName.charAt(0)}${sender.lastName.charAt(0)}`;
+                      }
+                    } else if (selectedChat?.chatType === 'private') {
+                      // For private chat, determine sender initials based on who sent the message
+                      if (isCurrentUser && currentUser) {
+                        // Current user sent the message
+                        senderInitials = `${currentUser.first_name.charAt(0)}${currentUser.last_name.charAt(0)}`;
+                      } else {
+                        // Other user sent the message
+                        senderInitials = `${selectedChat.first_name.charAt(0)}${selectedChat.last_name.charAt(0)}`;
+                      }
+                    }
+
+                    return (
                       <div
-                        className={`max-w-[70%] p-3 rounded-base border-2 border-border ${
-                          msg.from === currentUser?.id
-                            ? 'bg-main text-main-foreground'
-                            : 'bg-secondary-background text-foreground'
-                        }`}
+                        key={msg.message_id || index}
+                        className={`flex gap-3 items-start ${isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}
                       >
-                        <p className="font-base text-sm break-words">{msg.content}</p>
-                        <p className={`text-xs mt-1 ${
-                          msg.from === currentUser?.id ? 'text-main-foreground/70' : 'text-foreground/60'
-                        }`}>
-                          {formatMessageTime(msg.timestamp)}
-                        </p>
+                        <Avatar
+                          className="w-10 h-10 border-2 border-border flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={() => router.push(`/profile/${msg.from}`)}
+                        >
+                          <AvatarFallback className="bg-main text-main-foreground font-heading text-base">
+                            {senderInitials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className={`flex flex-col ${isCurrentUser ? 'items-end' : 'items-start'} max-w-[75%]`}>
+                          <div
+                            className={`p-3 rounded-base border-2 border-border ${
+                              isCurrentUser
+                                ? 'bg-main text-main-foreground'
+                                : 'bg-secondary-background text-foreground'
+                            }`}
+                          >
+                            <p className="font-base text-sm break-words">{msg.content}</p>
+                            <p className={`text-xs mt-1 ${
+                              isCurrentUser ? 'text-main-foreground/70' : 'text-foreground/60'
+                            }`}>
+                              {formatMessageTime(msg.timestamp)}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
                       <div ref={messagesEndRef} />
                     </div>
@@ -770,7 +862,7 @@ export default function ChatsPage() {
         <PanelResizeHandle className="w-2 bg-border hover:bg-border/80 transition-colors" />
 
         {/* RIGHT PANELS Container */}
-        <Panel defaultSize={40}>
+        <Panel defaultSize={20}>
           <PanelGroup direction="vertical">
             {/* TOP RIGHT PANEL - Chat Info */}
             <Panel defaultSize={50}>
@@ -779,7 +871,7 @@ export default function ChatsPage() {
             <div className="space-y-6">
               {/* Group Header */}
               <div>
-                <h2 className="text-3xl font-heading text-foreground mb-2">{selectedChat.title}</h2>
+                <h2 className="text-2xl font-heading text-foreground mb-2">Group Details</h2>
                 <p className="text-sm font-base text-foreground/60">
                   Created {new Date(selectedChat.created_at).toLocaleDateString()}
                 </p>
@@ -791,23 +883,20 @@ export default function ChatsPage() {
                   <div className="text-2xl font-heading text-main-foreground">{messages.length}</div>
                   <div className="text-sm font-base text-main-foreground/80">Messages</div>
                 </div>
-                <div className="p-4 bg-accent border-2 border-border rounded-base">
+                <button
+                  onClick={() => {
+                    setIsViewEventsDialogOpen(true);
+                    if (selectedChatId) loadGroupEvents(selectedChatId);
+                  }}
+                  className="p-4 bg-accent border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none w-full"
+                >
                   <div className="text-2xl font-heading text-accent-foreground">{events.length}</div>
                   <div className="text-sm font-base text-accent-foreground/80">Events</div>
-                </div>
+                </button>
               </div>
 
               {/* Action Buttons */}
               <div className="space-y-3">
-                <button
-                  onClick={() => {
-                    setIsEventsSheetOpen(true);
-                    if (selectedChatId) loadGroupEvents(selectedChatId);
-                  }}
-                  className="w-full px-4 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
-                >
-                  + Create Event
-                </button>
                 <button
                   onClick={() => {
                     setIsInviteDialogOpen(true);
@@ -818,14 +907,34 @@ export default function ChatsPage() {
                   Invite Members
                 </button>
                 {currentUser && selectedChat.owner_id === currentUser.id && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setShowRequestsDialog(true);
+                      }}
+                      className="w-full px-4 py-3 bg-accent text-accent-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none flex items-center justify-center gap-2"
+                    >
+                      View Join Requests
+                      {joinRequests.length > 0 && (
+                        <span className="px-2 py-1 bg-main text-main-foreground border-2 border-border rounded-base text-xs font-heading">
+                          {joinRequests.length}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setShowDeleteGroupDialog(true)}
+                      className="w-full px-4 py-3 bg-secondary text-secondary-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                    >
+                      Delete Group
+                    </button>
+                  </>
+                )}
+                {currentUser && selectedChat.owner_id !== currentUser.id && (
                   <button
-                    onClick={() => {
-                      setShowRequestsDialog(true);
-                      loadJoinRequests(selectedChatId);
-                    }}
+                    onClick={() => setShowLeaveGroupDialog(true)}
                     className="w-full px-4 py-3 bg-secondary text-secondary-foreground border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                   >
-                    View Join Requests
+                    Leave Group
                   </button>
                 )}
               </div>
@@ -922,20 +1031,57 @@ export default function ChatsPage() {
                       <p className="text-foreground/60 text-center p-4 font-base text-sm">No other members yet</p>
                     ) : (
                       groupMembers.filter(m => m.id !== selectedChat.owner_id).map((member) => (
-                        <div key={member.id} className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
-                              <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
-                                {member.firstName.charAt(0)}{member.lastName.charAt(0)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1">
-                              <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
-                              <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                        currentUser && selectedChat.owner_id === currentUser.id ? (
+                          <Popover key={member.id}>
+                            <PopoverTrigger asChild>
+                              <div className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform cursor-pointer">
+                                <div className="flex items-center gap-3">
+                                  <Avatar className="h-10 w-10">
+                                    <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
+                                    <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                                      {member.firstName.charAt(0)}{member.lastName.charAt(0)}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="flex-1">
+                                    <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
+                                    <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                                  </div>
+                                </div>
+                              </div>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56 p-2 bg-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)]">
+                              <div className="space-y-1">
+                                <button
+                                  onClick={() => router.push(`/profile/${member.id}`)}
+                                  className="w-full px-4 py-2 text-left text-sm font-heading text-foreground hover:bg-main hover:text-main-foreground rounded-base border-2 border-transparent hover:border-border transition-all"
+                                >
+                                  View Profile
+                                </button>
+                                <button
+                                  onClick={() => setMemberToKick(member)}
+                                  className="w-full px-4 py-2 text-left text-sm font-heading text-red-600 hover:bg-red-500 hover:text-white rounded-base border-2 border-transparent hover:border-border transition-all"
+                                >
+                                  Kick from Group
+                                </button>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        ) : (
+                          <div key={member.id} className="p-3 bg-secondary-background border-2 border-border rounded-base hover:translate-x-1 transition-transform">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={`/api/avatar/${member.id}`} alt={member.firstName} />
+                                <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                                  {member.firstName.charAt(0)}{member.lastName.charAt(0)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1">
+                                <p className="font-heading text-sm text-foreground">{member.firstName} {member.lastName}</p>
+                                <p className="text-xs font-base text-foreground/60">{member.email}</p>
+                              </div>
                             </div>
                           </div>
-                        </div>
+                        )
                       ))
                     )}
                   </div>
@@ -965,7 +1111,7 @@ export default function ChatsPage() {
 
       {/* Events Dialog */}
       <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-base p-6">
+        <DialogContent className="max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl text-foreground">Group Events</DialogTitle>
           </DialogHeader>
@@ -990,7 +1136,7 @@ export default function ChatsPage() {
                     value={newEventTitle}
                     onChange={(e) => setNewEventTitle(e.target.value)}
                     placeholder="Event title"
-                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-foreground/40"
                     required
                   />
                 </div>
@@ -1002,19 +1148,32 @@ export default function ChatsPage() {
                     onChange={(e) => setNewEventDescription(e.target.value)}
                     placeholder="Event description (optional)"
                     rows={3}
-                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring resize-none placeholder:text-foreground/40"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-base text-foreground mb-2">Date & Time *</label>
-                  <input
-                    type="datetime-local"
-                    value={newEventTime}
-                    onChange={(e) => setNewEventTime(e.target.value)}
-                    className="w-full px-3 py-2 bg-background border-2 border-border rounded-base text-foreground font-base focus:outline-none focus:ring-2 focus:ring-ring"
-                    required
-                  />
+                  <label className="block text-sm font-heading text-foreground mb-2">Date & Time *</label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="noShadow"
+                        className="w-full justify-start text-left font-base border-2 rounded-base bg-background px-3 py-2 border-border focus:ring-main"
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {newEventDate ? format(newEventDate, 'PPP p') : <span>Pick a date and time</span>}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto border-0! p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={newEventDate}
+                        onSelect={setNewEventDate}
+                        disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 <div className="flex gap-2">
@@ -1032,6 +1191,7 @@ export default function ChatsPage() {
                       setNewEventTitle('');
                       setNewEventDescription('');
                       setNewEventTime('');
+                      setNewEventDate(undefined);
                     }}
                     className="px-4 py-2 bg-background border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                   >
@@ -1073,14 +1233,14 @@ export default function ChatsPage() {
                     )}
 
                     {/* Response Counts */}
-                    <div className="flex gap-3 text-sm font-base">
-                      <span className="text-green-600">
+                    <div className="flex gap-3 text-sm font-base text-foreground/70">
+                      <span>
                         ✓ Going: {event.going_count}
                       </span>
-                      <span className="text-red-600">
+                      <span>
                         ✗ Not Going: {event.not_going_count}
                       </span>
-                      <span className="text-yellow-600">
+                      <span>
                         ? Maybe: {event.maybe_count}
                       </span>
                     </div>
@@ -1091,8 +1251,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'going')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'going'
-                            ? 'bg-green-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-green-100'
+                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'going' ? '✓ Going' : 'Going'}
@@ -1101,8 +1261,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'maybe')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'maybe'
-                            ? 'bg-yellow-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-yellow-100'
+                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
@@ -1111,8 +1271,8 @@ export default function ChatsPage() {
                         onClick={() => handleRSVP(event.id, 'not_going')}
                         className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
                           event.user_response === 'not_going'
-                            ? 'bg-red-500 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
-                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-red-100'
+                            ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                            : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
                         }`}
                       >
                         {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}
@@ -1128,15 +1288,15 @@ export default function ChatsPage() {
 
       {/* Invite Dialog */}
       <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
-        <DialogContent className="sm:max-w-[500px] bg-background rounded-base p-0">
-          <DialogHeader className="p-6 pb-4">
+        <DialogContent className="max-w-[500px]">
+          <DialogHeader>
             <DialogTitle className="font-heading text-2xl text-foreground">Invite to Group</DialogTitle>
             <p className="text-sm font-base text-foreground/60 mt-2">
               Invite mutual followers to this group. You can only invite users you follow and who follow you back.
             </p>
           </DialogHeader>
 
-          <div className="px-6 pb-6">
+          <div>
             {/* Loading State */}
             {loadingInvitable && (
               <div className="flex justify-center p-8">
@@ -1189,7 +1349,7 @@ export default function ChatsPage() {
 
       {/* Join Requests Dialog */}
       <Dialog open={showRequestsDialog} onOpenChange={setShowRequestsDialog}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-base p-6">
+        <DialogContent className="max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl text-foreground">Join Requests</DialogTitle>
             <DialogDescription className="text-sm font-base text-foreground/60 mt-2">
@@ -1237,13 +1397,13 @@ export default function ChatsPage() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleAcceptRequest(request.id)}
-                            className="px-4 py-2 bg-green-500 text-white border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                            className="px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                           >
                             Accept
                           </button>
                           <button
                             onClick={() => handleDeclineRequest(request.id)}
-                            className="px-4 py-2 bg-red-500 text-white border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                            className="px-4 py-2 bg-neutral text-neutral-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                           >
                             Decline
                           </button>
@@ -1257,6 +1417,197 @@ export default function ChatsPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* View Events Dialog */}
+      <Dialog open={isViewEventsDialogOpen} onOpenChange={setIsViewEventsDialogOpen}>
+        <DialogContent className="max-w-[700px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl text-foreground">Group Events</DialogTitle>
+            <DialogDescription className="text-sm font-base text-foreground/60 mt-2">
+              View and respond to upcoming group events.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-6">
+            {/* Loading State */}
+            {loadingEvents && (
+              <div className="flex justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-4 border-border"></div>
+              </div>
+            )}
+
+            {/* Events List */}
+            {!loadingEvents && (
+              <div className="space-y-4">
+                {events.length === 0 ? (
+                  <p className="text-foreground/60 text-center p-8 font-base">
+                    No events yet. Create the first one!
+                  </p>
+                ) : (
+                  events.map((event) => (
+                    <div key={event.id} className="p-4 rounded-base bg-secondary-background border-2 border-border space-y-3 shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]">
+                      {/* Event Header */}
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h3 className="font-heading text-lg text-foreground">{event.title}</h3>
+                          <p className="text-sm font-base text-foreground/60 mt-1">
+                            {formatEventTime(event.event_time)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Event Description */}
+                      {event.description && (
+                        <p className="text-sm font-base text-foreground/80">{event.description}</p>
+                      )}
+
+                      {/* Response Counts */}
+                      <div className="flex gap-3 text-sm font-base text-foreground/70">
+                        <span>
+                          ✓ Going: {event.going_count}
+                        </span>
+                        <span>
+                          ✗ Not Going: {event.not_going_count}
+                        </span>
+                        <span>
+                          ? Maybe: {event.maybe_count}
+                        </span>
+                      </div>
+
+                      {/* RSVP Buttons */}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleRSVP(event.id, 'going')}
+                          className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
+                            event.user_response === 'going'
+                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                          }`}
+                        >
+                          {event.user_response === 'going' ? '✓ Going' : 'Going'}
+                        </button>
+                        <button
+                          onClick={() => handleRSVP(event.id, 'maybe')}
+                          className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
+                            event.user_response === 'maybe'
+                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                          }`}
+                        >
+                          {event.user_response === 'maybe' ? '? Maybe' : 'Maybe'}
+                        </button>
+                        <button
+                          onClick={() => handleRSVP(event.id, 'not_going')}
+                          className={`flex-1 px-3 py-2 rounded-base border-2 border-border font-heading text-sm transition-all hover:translate-x-0.5 hover:translate-y-0.5 ${
+                            event.user_response === 'not_going'
+                              ? 'bg-main text-main-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none'
+                              : 'bg-background text-foreground shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none hover:bg-main/20'
+                          }`}
+                        >
+                          {event.user_response === 'not_going' ? '✗ Not Going' : 'Not Going'}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Kick Member AlertDialog */}
+      <AlertDialog open={memberToKick !== null} onOpenChange={(open) => !open && setMemberToKick(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Kick Member</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to kick {memberToKick?.firstName} {memberToKick?.lastName} from this group? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!selectedChatId || !memberToKick) return;
+                try {
+                  await kickMember(selectedChatId, memberToKick.id);
+                  toast.success('Member kicked successfully');
+                  loadGroupMembers(selectedChatId);
+                  setMemberToKick(null);
+                } catch (err) {
+                  console.error('Failed to kick member:', err);
+                  toast.error('Failed to kick member');
+                }
+              }}
+            >
+              Kick Member
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Group AlertDialog */}
+      <AlertDialog open={showDeleteGroupDialog} onOpenChange={setShowDeleteGroupDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Group</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this group? This action cannot be undone. All messages, events, and members will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!selectedChatId) return;
+                try {
+                  await deleteGroup(selectedChatId);
+                  toast.success('Group deleted successfully');
+                  setShowDeleteGroupDialog(false);
+                  router.push('/');
+                } catch (err) {
+                  console.error('Failed to delete group:', err);
+                  toast.error('Failed to delete group');
+                }
+              }}
+            >
+              Delete Group
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Leave Group AlertDialog */}
+      <AlertDialog open={showLeaveGroupDialog} onOpenChange={setShowLeaveGroupDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave Group</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to leave this group? You will need to request to join again if you want to rejoin.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!selectedChatId) return;
+                try {
+                  await leaveGroup(selectedChatId);
+                  toast.success('Left group successfully');
+                  setShowLeaveGroupDialog(false);
+                  router.push('/');
+                } catch (err) {
+                  console.error('Failed to leave group:', err);
+                  toast.error('Failed to leave group');
+                }
+              }}
+            >
+              Leave Group
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </ProtectedRoute>
   );

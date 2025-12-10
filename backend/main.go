@@ -298,7 +298,7 @@ func main() {
 		}
 	})
 
-	// Catch-all for group nested routes - handle /api/groups/:id/messages, /api/groups/:id/members, and /api/groups/:id/events
+	// Catch-all for group nested routes - handle /api/groups/:id/messages, /api/groups/:id/members, /api/groups/:id/events, /api/groups/:id/kick, /api/groups/:id/leave, and DELETE /api/groups/:id
 	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {
 		// Handle /messages paths
 		if strings.Contains(r.URL.Path, "/messages") {
@@ -330,7 +330,25 @@ func main() {
 			return
 		}
 
-		// If not messages, members, or events, return 404
+		// Handle /kick paths
+		if strings.Contains(r.URL.Path, "/kick") {
+			controllers.HandleKickMember(db.DB)(w, r)
+			return
+		}
+
+		// Handle /leave paths
+		if strings.Contains(r.URL.Path, "/leave") {
+			controllers.HandleLeaveGroup(db.DB)(w, r)
+			return
+		}
+
+		// Handle DELETE for /api/groups/:id
+		if r.Method == http.MethodDelete {
+			controllers.HandleDeleteGroup(db.DB)(w, r)
+			return
+		}
+
+		// If not messages, members, events, kick, leave, or delete, return 404
 		http.NotFound(w, r)
 	})
 
