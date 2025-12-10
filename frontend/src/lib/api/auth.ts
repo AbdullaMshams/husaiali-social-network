@@ -31,9 +31,9 @@ export async function loginUser(credentials: Credentials): Promise<ApiResponse> 
     if (!response.ok) {
       try {
         const errorData = await response.json();
-        if (errorData.message) {
-          throw new Error(errorData.message);
-        }
+        // if (errorData.message) {
+        //   throw new Error(errorData.message);
+        // }
       } catch {
         // If JSON parsing fails, continue to status-based error
       }
