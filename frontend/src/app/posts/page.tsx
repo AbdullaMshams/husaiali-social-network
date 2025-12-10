@@ -6,12 +6,14 @@ import { useAuth } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { getUserChats, getPrivateChats, type ChatGroup, type PrivateChat } from '@/services/chatService';
 
+type Visibility = 'public' | 'followers' | 'private';
+
 type Post = {
   id: number;
   user_id: number;
   content?: string;
   image_path?: string;
-  visibility: "public" | "followers";
+  visibility: Visibility;
   created_at: string;
   likes_count?: number;
   dislikes_count?: number;
@@ -36,7 +38,7 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8082';
 export default function PostsPage() {
   const router = useRouter();
   const [content, setContent] = useState('');
-  const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
+  const [visibility, setVisibility] = useState<Visibility>('public');
   const [image, setImage] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +49,35 @@ export default function PostsPage() {
   const { user, isLoading } = useAuth();
   const currentUserId = user?.id;
 
+  // Followers data for private post selection
+  type Follower = {
+    id: number;
+    first_name?: string;
+    last_name?: string;
+    nickname?: string;
+  };
+
+  const [followers, setFollowers] = useState<Follower[]>([]);
+  const [allowedFollowerIds, setAllowedFollowerIds] = useState<number[]>([]);
+
   // Recent chats state
   const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
   const [loadingChats, setLoadingChats] = useState(false);
+
+  async function loadFollowers() {
+    if (!currentUserId) return;
+    try {
+      const res = await fetch(`${BACKEND}/api/users/${currentUserId}/followers`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setFollowers(data || []);
+    } catch (err) {
+      console.error('Failed to load followers for private posts:', err);
+    }
+  }
 
   async function reactToPost(postId: number, reaction: "like" | "dislike" | "none") {
     // Optimistic update: adjust counts and viewer_reaction immediately
@@ -206,6 +234,7 @@ export default function PostsPage() {
     if (!isLoading && user) {
       void loadFeed();
       void loadRecentChats();
+      void loadFollowers();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, user]);
@@ -224,6 +253,11 @@ export default function PostsPage() {
       form.append("visibility", visibility);
       if (image) form.append("image", image);
 
+      // For private posts, include the allow-list as a comma-separated string
+      if (visibility === 'private' && allowedFollowerIds.length > 0) {
+        form.append('allowed_followers', allowedFollowerIds.join(','));
+      }
+
       const res = await fetch(`${BACKEND}/api/posts`, {
         method: "POST",
         body: form,
@@ -235,6 +269,7 @@ export default function PostsPage() {
       setContent("");
       setImage(null);
       setVisibility("public");
+  setAllowedFollowerIds([]);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Failed to create post";
       setError(msg);
@@ -365,14 +400,63 @@ export default function PostsPage() {
                 <span className="font-heading">Visibility:</span>
                 <select
                   value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as 'public' | 'followers')}
+                  onChange={(e) => {
+                    const v = e.target.value as Visibility;
+                    setVisibility(v);
+                    if (v !== 'private') {
+                      setAllowedFollowerIds([]);
+                    }
+                  }}
                   className="px-3 py-2 bg-background border-2 border-border rounded-base font-base focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="public">Public</option>
                   <option value="followers">Followers</option>
+                  <option value="private">Private (selected followers)</option>
                 </select>
               </label>
             </div>
+
+            {visibility === 'private' && (
+              <div className="space-y-2">
+                <p className="font-heading text-sm text-foreground">
+                  Choose which followers can see this post:
+                </p>
+                <div className="max-h-40 overflow-y-auto border-2 border-border rounded-base bg-background p-2">
+                  {followers.length === 0 ? (
+                    <p className="text-xs font-base text-foreground/60">
+                      You have no followers yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {followers.map((f) => {
+                        const label =
+                          f.nickname || `${f.first_name ?? ''} ${f.last_name ?? ''}`.trim() ||
+                          `User ${f.id}`;
+                        const checked = allowedFollowerIds.includes(f.id);
+                        return (
+                          <li key={f.id}>
+                            <label className="flex items-center gap-2 text-sm font-base text-foreground/80">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  setAllowedFollowerIds((prev) =>
+                                    e.target.checked
+                                      ? [...prev, f.id]
+                                      : prev.filter((id) => id !== f.id)
+                                  );
+                                }}
+                              />
+                              <span>{label}</span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="inline-block px-4 py-2 bg-background border-2 border-border rounded-base font-heading cursor-pointer hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none">
