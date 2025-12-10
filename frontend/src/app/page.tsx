@@ -13,12 +13,14 @@ import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 
+type Visibility = 'public' | 'followers' | 'private';
+
 type Post = {
   id: number;
   user_id: number;
   content?: string;
   image_path?: string;
-  visibility: 'public' | 'followers';
+  visibility: Visibility;
   created_at: string;
   user?: {
     id: number;
@@ -287,10 +289,16 @@ export default function HomePage() {
                           className={`px-3 py-1 rounded-base border-2 border-border text-xs font-heading ${
                             post.visibility === 'public'
                               ? 'bg-green-100 text-green-700'
-                              : 'bg-yellow-100 text-yellow-700'
+                              : post.visibility === 'followers'
+                              ? 'bg-yellow-100 text-yellow-700'
+                              : 'bg-purple-100 text-purple-700'
                           }`}
                         >
-                          {post.visibility === 'public' ? '🌍 Public' : '👥 Followers'}
+                          {post.visibility === 'public'
+                            ? '🌍 Public'
+                            : post.visibility === 'followers'
+                            ? '👥 Followers'
+                            : '🔒 Private'}
                         </span>
                       </div>
 

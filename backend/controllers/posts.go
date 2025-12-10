@@ -45,6 +45,7 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
 	contentType := r.Header.Get("Content-Type")
 	var content, visibility string
 	var imagePath string
+	var allowedFollowerIDs []int
 
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB max memory
@@ -53,6 +54,22 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
 		}
 		content = r.FormValue("content")
 		visibility = r.FormValue("visibility")
+		// Optional: comma-separated list of follower IDs for private posts
+		if raw := strings.TrimSpace(r.FormValue("allowed_followers")); raw != "" {
+			parts := strings.Split(raw, ",")
+			for _, p := range parts {
+				p = strings.TrimSpace(p)
+				if p == "" {
+					continue
+				}
+				id, err := strconv.Atoi(p)
+				if err != nil {
+					http.Error(w, "invalid follower id in allowed_followers", http.StatusBadRequest)
+					return
+				}
+				allowedFollowerIDs = append(allowedFollowerIDs, id)
+			}
+		}
 		file, header, err := r.FormFile("image")
 		if err == nil {
 			defer file.Close()
@@ -65,9 +82,10 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// JSON body
 		var body struct {
-			Content    string `json:"content"`
-			Visibility string `json:"visibility"`
-			ImagePath  string `json:"image_path"` // optional pre-uploaded path
+			Content            string `json:"content"`
+			Visibility         string `json:"visibility"`
+			ImagePath          string `json:"image_path"` // optional pre-uploaded path
+			AllowedFollowerIDs []int  `json:"allowed_follower_ids"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, "invalid json", http.StatusBadRequest)
@@ -76,12 +94,21 @@ func HandleCreatePost(w http.ResponseWriter, r *http.Request) {
 		content = body.Content
 		visibility = body.Visibility
 		imagePath = body.ImagePath
+		allowedFollowerIDs = body.AllowedFollowerIDs
 	}
 
 	post, err := models.CreatePost(userID, content, imagePath, visibility)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+
+	// If this is a private post and we received an allow-list, persist it
+	if visibility == "private" && len(allowedFollowerIDs) > 0 {
+		if err := models.SetPostAllowedFollowers(post.ID, userID, allowedFollowerIDs); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(post)

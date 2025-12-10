@@ -35,6 +35,60 @@ type Comment struct {
 	AuthorLastName  string `json:"author_last_name"`
 }
 
+// SetPostAllowedFollowers replaces the allow-list for a private post.
+// It ensures only the post owner can modify the list and that each user is a valid
+// accepted follower of the owner.
+func SetPostAllowedFollowers(postID, ownerID int, followerIDs []int) error {
+	// Verify the post belongs to the owner
+	var postOwnerID int
+	if err := db.DB.QueryRow(`SELECT user_id FROM posts WHERE id = ?`, postID).Scan(&postOwnerID); err != nil {
+		return err
+	}
+	if postOwnerID != ownerID {
+		return fmt.Errorf("forbidden: cannot modify allowed followers for another user's post")
+	}
+
+	// Clear existing allow-list entries for this post
+	if _, err := db.DB.Exec(`DELETE FROM post_allowed_followers WHERE post_id = ?`, postID); err != nil {
+		return err
+	}
+
+	if len(followerIDs) == 0 {
+		return nil
+	}
+
+	// Insert new entries, but only for accepted followers
+	for _, fid := range followerIDs {
+		if fid == ownerID {
+			// Owner always sees the post via GetPostByID logic; no need to store
+			continue
+		}
+
+		var exists int
+		// A follower is someone who follows the owner and was accepted
+		if err := db.DB.QueryRow(`
+			SELECT 1 FROM follows
+			WHERE follower_id = ? AND followee_id = ? AND status = 'accepted'
+			LIMIT 1
+		`, fid, ownerID).Scan(&exists); err != nil {
+			// If not an accepted follower, skip silently
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return err
+		}
+
+		if _, err := db.DB.Exec(`
+			INSERT OR IGNORE INTO post_allowed_followers (post_id, user_id)
+			VALUES (?, ?)
+		`, postID, fid); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // DeletePost deletes a post owned by ownerID and all its comments
 func DeletePost(postID, ownerID int) error {
 	// Ensure the post belongs to the user
@@ -76,7 +130,10 @@ func CreatePost(userID int, content, imagePath, visibility string) (*Post, error
 	if visibility == "" {
 		visibility = "public"
 	}
-	if visibility != "public" && visibility != "followers" {
+	switch visibility {
+	case "public", "followers", "private":
+		// ok
+	default:
 		return nil, fmt.Errorf("invalid visibility: %s", visibility)
 	}
 
@@ -113,26 +170,47 @@ func GetPostByID(postID int, viewerID int) (*Post, error) {
 		p.ImagePath = imagePath.String
 	}
 
-	// Visibility check: author always sees; public always visible; followers requires accepted relation
+	// Visibility check: author always sees; public always visible; followers/private have extra rules
 	if p.UserID == viewerID || p.Visibility == "public" {
 		return &p, nil
 	}
 
-	// Check accepted follow (viewer follows author)
-	var exists int
-	err = db.DB.QueryRow(`
-        SELECT 1 FROM follows
-        WHERE follower_id = ? AND followee_id = ? AND status = 'accepted'
-        LIMIT 1
-    `, viewerID, p.UserID).Scan(&exists)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("forbidden: post not visible to viewer")
+	switch p.Visibility {
+	case "followers":
+		// Check accepted follow (viewer follows author)
+		var exists int
+		err = db.DB.QueryRow(`
+			SELECT 1 FROM follows
+			WHERE follower_id = ? AND followee_id = ? AND status = 'accepted'
+			LIMIT 1
+		`, viewerID, p.UserID).Scan(&exists)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, fmt.Errorf("forbidden: post not visible to viewer")
+			}
+			return nil, err
 		}
-		return nil, err
+		return &p, nil
+
+	case "private":
+		// Check explicit allow-list for this post
+		var exists int
+		err = db.DB.QueryRow(`
+			SELECT 1 FROM post_allowed_followers
+			WHERE post_id = ? AND user_id = ?
+			LIMIT 1
+		`, p.ID, viewerID).Scan(&exists)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, fmt.Errorf("forbidden: post not visible to viewer")
+			}
+			return nil, err
+		}
+		return &p, nil
 	}
 
-	return &p, nil
+	// Fallback: unknown visibility, deny
+	return nil, fmt.Errorf("forbidden: post not visible to viewer")
 }
 
 // ListFeed returns posts visible to viewerID ordered by newest first
@@ -160,15 +238,18 @@ func ListFeed(viewerID, limit, offset int) ([]Post, error) {
 		  ) AS viewer_reaction
 		FROM posts p
 		LEFT JOIN follows f
-		  ON f.follower_id = ? AND f.followed_id = p.user_id AND f.status = 'accepted'
+		  ON f.follower_id = ? AND f.followee_id = p.user_id AND f.status = 'accepted'
+		LEFT JOIN post_allowed_followers paf
+		  ON paf.post_id = p.id AND paf.user_id = ?
 		LEFT JOIN post_reactions pr ON pr.post_id = p.id
 		WHERE p.visibility = 'public'
 		   OR p.user_id = ?
 		   OR (p.visibility = 'followers' AND f.id IS NOT NULL)
+		   OR (p.visibility = 'private' AND paf.user_id IS NOT NULL)
 		GROUP BY p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
 		ORDER BY p.created_at DESC
 		LIMIT ? OFFSET ?
-	`, viewerID, viewerID, viewerID, limit, offset)
+	`, viewerID, viewerID, viewerID, viewerID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -247,16 +328,19 @@ func ListUserPosts(targetUserID, viewerID, limit, offset int) ([]Post, error) {
 			  ) AS viewer_reaction
 			FROM posts p
 			LEFT JOIN follows f
-			  ON f.follower_id = ? AND f.followed_id = p.user_id AND f.status = 'accepted'
+			  ON f.follower_id = ? AND f.followee_id = p.user_id AND f.status = 'accepted'
+			LEFT JOIN post_allowed_followers paf
+			  ON paf.post_id = p.id AND paf.user_id = ?
 			LEFT JOIN post_reactions pr ON pr.post_id = p.id
 			WHERE p.user_id = ? AND (
 			      p.visibility = 'public'
 			   OR (p.visibility = 'followers' AND f.id IS NOT NULL)
+			   OR (p.visibility = 'private' AND paf.user_id IS NOT NULL)
 			)
 			GROUP BY p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
 			ORDER BY p.created_at DESC
 			LIMIT ? OFFSET ?
-		`, viewerID, viewerID, targetUserID, limit, offset)
+		`, viewerID, viewerID, viewerID, targetUserID, limit, offset)
 	}
 	if err != nil {
 		return nil, err
