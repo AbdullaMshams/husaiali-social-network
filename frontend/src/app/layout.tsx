@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from '@/context/AuthContext';
+import { Toaster } from 'sonner';
 import "./globals.css";
 
 
@@ -31,6 +32,19 @@ export default function RootLayout({
         <AuthProvider>
           {children}
         </AuthProvider>
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            classNames: {
+              toast: '!border-4 !border-border !rounded-base !shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] !bg-main',
+              title: '!font-heading !text-main-foreground',
+              description: '!font-base !text-main-foreground/80',
+              success: '!bg-main !text-main-foreground',
+              error: '!bg-main !text-main-foreground',
+              info: '!bg-main !text-main-foreground',
+            },
+          }}
+        />
       </body>
     </html>
   );

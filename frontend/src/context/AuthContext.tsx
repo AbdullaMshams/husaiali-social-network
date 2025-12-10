@@ -24,7 +24,7 @@ async function fetchCurrentUser(): Promise<User | null> {
     const response = await fetch('http://localhost:8082/api/session' , {
       credentials: 'include',
     });
-    
+
     if (response.status === 200) {
         // Success: The backend sent the user data.
         const data = await response.json();
@@ -38,7 +38,7 @@ async function fetchCurrentUser(): Promise<User | null> {
         };
     }
     // Failure (401 Unauthorized, 500, etc.): User is not logged in.
-    return null; 
+    return null;
 }
 
 // --- 3. THE PROVIDER COMPONENT ---

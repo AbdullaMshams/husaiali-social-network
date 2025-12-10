@@ -17,13 +17,25 @@ type Request struct {
 
 // CreateJoinRequest creates a new join request from a user to a group
 func CreateJoinRequest(db *sql.DB, groupID, userID int) error {
+	// Check if there's already a pending request
+	var existingRequestID int
+	checkQuery := `SELECT id FROM group_requests WHERE group_id = ? AND user_id = ? AND status = 'pending'`
+	err := db.QueryRow(checkQuery, groupID, userID).Scan(&existingRequestID)
+	if err == nil {
+		// Found an existing pending request
+		return fmt.Errorf("you already have a pending join request for this group")
+	} else if err != sql.ErrNoRows {
+		// Database error
+		return fmt.Errorf("failed to check existing requests: %v", err)
+	}
+
+	// No pending request found, create a new one
 	query := `
 INSERT INTO group_requests (group_id, user_id, status, created_at)
 		VALUES (?, ?, 'pending', datetime('now'))
 `
-	_, err := db.Exec(query, groupID, userID)
+	_, err = db.Exec(query, groupID, userID)
 	if err != nil {
-
 		return fmt.Errorf("failed to create join request: %v", err)
 	}
 	return nil

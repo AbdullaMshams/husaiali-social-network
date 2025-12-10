@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { getUserChats, getPrivateChats, type ChatGroup, type PrivateChat } from '@/services/chatService';
 
 type Post = {
   id: number;
@@ -26,9 +28,13 @@ type Comment = {
   author_last_name?: string;
 };
 
+// Combined chat type for unified display
+type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
+
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8082';
 
 export default function PostsPage() {
+  const router = useRouter();
   const [content, setContent] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'followers'>('public');
   const [image, setImage] = useState<File | null>(null);
@@ -40,6 +46,10 @@ export default function PostsPage() {
   const [expandedPosts, setExpandedPosts] = useState<Record<number, boolean>>({});
   const { user, isLoading } = useAuth();
   const currentUserId = user?.id;
+
+  // Recent chats state
+  const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
+  const [loadingChats, setLoadingChats] = useState(false);
 
   async function reactToPost(postId: number, reaction: "like" | "dislike" | "none") {
     // Optimistic update: adjust counts and viewer_reaction immediately
@@ -91,6 +101,42 @@ export default function PostsPage() {
       setError(msg);
       // Optionally: reload feed or revert optimistic update on error
       // void loadFeed();
+    }
+  }
+
+  async function loadRecentChats() {
+    try {
+      setLoadingChats(true);
+      const [groupData, privateData] = await Promise.all([
+        getUserChats(),
+        getPrivateChats()
+      ]);
+
+      // Combine and sort by last message time
+      const combined: CombinedChat[] = [
+        ...groupData.map(chat => ({ ...chat, chatType: 'group' as const })),
+        ...privateData.map(chat => ({
+          ...chat,
+          chatType: 'private' as const,
+          id: chat.user_id,
+          title: chat.nickname || `${chat.first_name} ${chat.last_name}`,
+        })),
+      ];
+
+      // Sort by last_message_time (most recent first) and limit to 5
+      const sorted = combined
+        .sort((a, b) => {
+          const timeA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
+          const timeB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
+          return timeB - timeA;
+        })
+        .slice(0, 5);
+
+      setRecentChats(sorted);
+    } catch (err) {
+      console.error('Failed to load recent chats:', err);
+    } finally {
+      setLoadingChats(false);
     }
   }
 
@@ -159,6 +205,7 @@ export default function PostsPage() {
   useEffect(() => {
     if (!isLoading && user) {
       void loadFeed();
+      void loadRecentChats();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, user]);
@@ -219,6 +266,68 @@ export default function PostsPage() {
       </div>
       ) : (
         <div className="min-h-screen bg-background p-6">
+      {/* Recent Chats Card - Fixed Top Right */}
+      <div className="fixed top-6 right-6 w-80 z-10">
+        <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-heading text-foreground">Recent Chats</h2>
+            <button
+              onClick={() => router.push('/chats')}
+              className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+            >
+              View All
+            </button>
+          </div>
+
+          {loadingChats ? (
+            <div className="flex justify-center p-4">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
+            </div>
+          ) : recentChats.length === 0 ? (
+            <p className="text-foreground/60 text-center p-4 font-base text-sm">
+              No recent chats
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {recentChats.map((chat) => (
+                <button
+                  key={chat.id}
+                  onClick={() => router.push('/chats')}
+                  className="w-full flex items-center gap-3 p-3 bg-background border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                >
+                  {/* Chat Avatar */}
+                  <div className="w-10 h-10 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
+                    {chat.chatType === 'group' && chat.cover_image ? (
+                      <img
+                        src={`http://localhost:8082${chat.cover_image}`}
+                        alt={chat.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
+                        <span className="text-white font-heading text-sm">
+                          {chat.title.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Chat Info */}
+                  <div className="flex-1 min-w-0 text-left">
+                    <h3 className="font-heading text-sm text-foreground truncate">
+                      {chat.title}
+                    </h3>
+                    <p className="text-xs font-base text-foreground/60 truncate">
+                      {chat.last_message || 'No messages'}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
           <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">

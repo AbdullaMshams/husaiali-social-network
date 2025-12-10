@@ -156,8 +156,41 @@ export default function ChatsPage() {
     fetchCurrentUser();
   }, []);
 
-  // Handle userId URL parameter for auto-selecting private chat
+  // Handle URL parameters for auto-selecting chats
   useEffect(() => {
+    console.log('🔍 Chats page - checking URL params');
+    console.log('🔍 All search params:', Object.fromEntries(searchParams.entries()));
+    console.log('🔍 Combined chats available:', combinedChats.length);
+
+    // Priority 1: Check for group_id parameter (from groups page)
+    const groupIdParam = searchParams.get('group_id');
+    if (groupIdParam && combinedChats.length > 0) {
+      const groupId = parseInt(groupIdParam);
+      console.log('📬 Group page navigation - opening group chat:', groupId);
+
+      // Set the selected chat directly
+      setSelectedChatId(groupId);
+      setSelectedChatType('group');
+      return;
+    }
+
+    // Priority 2: Check for chatId and chatType from Recent Chats navigation
+    const chatIdParam = searchParams.get('chatId');
+    const chatTypeParam = searchParams.get('chatType') as 'group' | 'private' | null;
+
+    console.log('🔍 Extracted params - chatId:', chatIdParam, 'chatType:', chatTypeParam);
+
+    if (chatIdParam && chatTypeParam && combinedChats.length > 0) {
+      const chatId = parseInt(chatIdParam);
+      console.log('📬 Recent chat clicked - opening chat:', chatId, chatTypeParam);
+
+      // Set the selected chat directly
+      setSelectedChatId(chatId);
+      setSelectedChatType(chatTypeParam);
+      return;
+    }
+
+    // Priority 3: Check for userId parameter (from profile Message button)
     const userIdParam = searchParams.get('userId');
     if (userIdParam && combinedChats.length > 0) {
       const userId = parseInt(userIdParam);
@@ -932,9 +965,9 @@ export default function ChatsPage() {
 
       {/* Events Dialog */}
       <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-lg p-6">
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto bg-background rounded-base p-6">
           <DialogHeader>
-            <DialogTitle className="font-heading text-2xl">Group Events</DialogTitle>
+            <DialogTitle className="font-heading text-2xl text-foreground">Group Events</DialogTitle>
           </DialogHeader>
 
           {/* Create Event Button */}
@@ -1095,7 +1128,7 @@ export default function ChatsPage() {
 
       {/* Invite Dialog */}
       <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
-        <DialogContent className="sm:max-w-[500px] bg-background rounded-lg p-0">
+        <DialogContent className="sm:max-w-[500px] bg-background rounded-base p-0">
           <DialogHeader className="p-6 pb-4">
             <DialogTitle className="font-heading text-2xl text-foreground">Invite to Group</DialogTitle>
             <p className="text-sm font-base text-foreground/60 mt-2">
@@ -1122,12 +1155,12 @@ export default function ChatsPage() {
                   invitableUsers.map((user) => (
                     <div
                       key={user.id}
-                      className="flex items-center justify-between p-4 bg-secondary-background rounded-lg"
+                      className="flex items-center justify-between p-4 bg-secondary-background border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)]"
                     >
                       <div className="flex items-center gap-3">
                         <Avatar className="h-12 w-12">
                           <AvatarImage src={user.avatar} />
-                          <AvatarFallback className="bg-main text-main-foreground font-heading">
+                          <AvatarFallback className="bg-main text-main-foreground font-heading border-2 border-border">
                             {user.first_name?.[0] || '?'}{user.last_name?.[0] || '?'}
                           </AvatarFallback>
                         </Avatar>
@@ -1141,7 +1174,7 @@ export default function ChatsPage() {
                       <button
                         onClick={() => handleInviteUser(user.id)}
                         disabled={inviting === user.id}
-                        className="px-4 py-2 bg-main text-main-foreground rounded-lg font-heading hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-4 py-2 bg-main text-main-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                       >
                         {inviting === user.id ? 'Inviting...' : 'Invite'}
                       </button>
