@@ -264,12 +264,71 @@ export default function PostsPage() {
           </a>
         </div>
       </div>
-    );
-  }
+      ) : (
+        <div className="min-h-screen bg-background p-6">
+      {/* Recent Chats Card - Fixed Top Right */}
+      <div className="fixed top-6 right-6 w-80 z-10">
+        <div className="bg-secondary-background border-4 border-border rounded-base shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-heading text-foreground">Recent Chats</h2>
+            <button
+              onClick={() => router.push('/chats')}
+              className="text-xs font-base text-foreground/60 hover:text-foreground underline"
+            >
+              View All
+            </button>
+          </div>
 
-  return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+          {loadingChats ? (
+            <div className="flex justify-center p-4">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border"></div>
+            </div>
+          ) : recentChats.length === 0 ? (
+            <p className="text-foreground/60 text-center p-4 font-base text-sm">
+              No recent chats
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {recentChats.map((chat) => (
+                <button
+                  key={chat.id}
+                  onClick={() => router.push('/chats')}
+                  className="w-full flex items-center gap-3 p-3 bg-background border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                >
+                  {/* Chat Avatar */}
+                  <div className="w-10 h-10 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
+                    {chat.chatType === 'group' && chat.cover_image ? (
+                      <img
+                        src={`http://localhost:8082${chat.cover_image}`}
+                        alt={chat.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
+                        <span className="text-white font-heading text-sm">
+                          {chat.title.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Chat Info */}
+                  <div className="flex-1 min-w-0 text-left">
+                    <h3 className="font-heading text-sm text-foreground truncate">
+                      {chat.title}
+                    </h3>
+                    <p className="text-xs font-base text-foreground/60 truncate">
+                      {chat.last_message || 'No messages'}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+          <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-4xl font-heading text-foreground">Posts</h1>
