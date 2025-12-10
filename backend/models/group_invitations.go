@@ -2,6 +2,7 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 )
 
@@ -26,6 +27,32 @@ func CreateInvitation(db *sql.DB, groupID, inviterID, inviteeID int) error {
 	_, err := db.Exec(query, groupID, inviterID, inviteeID)
 	if err != nil {
 		return fmt.Errorf("failed to create invitation: %v", err)
+	}
+
+	// Also insert a persistent notification for the invitee
+	inviter, uerr := GetUserByID(db, inviterID)
+	if uerr == nil && inviter != nil {
+		var group *Group
+		if g, gerr := GetGroupByID(db, groupID); gerr == nil && g != nil {
+			group = g
+		}
+
+		payload := map[string]interface{}{
+			"inviter_id":   inviterID,
+			"inviter_name": inviter.FirstName + " " + inviter.LastName,
+			"group_id":     groupID,
+		}
+		if inviter.AvatarPath != nil {
+			payload["inviter_avatar"] = *inviter.AvatarPath
+		}
+		if group != nil {
+			payload["group_name"] = group.Title
+		}
+		payloadBytes, _ := json.Marshal(payload)
+		if _, nerr := db.Exec(`INSERT INTO notifications (user_id, actor_id, type, payload) VALUES (?, ?, ?, ?)`, inviteeID, inviterID, "group_invitation", string(payloadBytes)); nerr != nil {
+			// don't fail the invitation because of notification insert
+			fmt.Printf("❌ failed to insert notification for group invitation: %v\n", nerr)
+		}
 	}
 	return nil
 }

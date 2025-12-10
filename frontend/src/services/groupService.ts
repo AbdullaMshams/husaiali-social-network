@@ -142,11 +142,28 @@ export async function declineJoinRequest(requestId: number) {
 
 // Invite user to group
 export async function inviteToGroup(groupId: number, userId: number) {
-  return fetchWithAuth(`${API_BASE}/groups/invite`, {
+  const result = await fetchWithAuth(`${API_BASE}/groups/invite`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ group_id: groupId, user_id: userId }),
   });
+
+  // Try to send a real-time WS notification to the invitee (non-blocking)
+  try {
+    const ws = new WebSocket('ws://localhost:8082/ws');
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        type: 'group_invitation',
+        to: userId,
+        group_id: groupId,
+      }));
+      ws.close();
+    };
+  } catch (err) {
+    console.warn('Could not send real-time group invitation notification:', err);
+  }
+
+  return result;
 }
 
 // Get user invitations

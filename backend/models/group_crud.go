@@ -78,7 +78,8 @@ func GetAllGroups(db *sql.DB) ([]Group, error) {
 
 	for rows.Next() {
 		var g Group
-		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.CoverImage, &g.LogoImage, &g.MemberCount)
+		// &g.LogoImage,
+		err := rows.Scan(&g.ID, &g.OwnerID, &g.Title, &g.Description, &g.CreatedAt, &g.CoverImage, &g.MemberCount)
 		if err != nil {
 			return nil, err
 		}

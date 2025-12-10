@@ -27,6 +27,7 @@ type IncomingMessage struct {
 	To        int    `json:"to"`
 	Content   string `json:"content,omitempty"`
 	MessageID int    `json:"message_id,omitempty"`
+	GroupID   int    `json:"group_id,omitempty"`
 	IsTyping  bool   `json:"is_typing,omitempty"`
 	Room      string `json:"room,omitempty"`
 }
@@ -206,6 +207,9 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 		case "follow_request":
 			HandleFollowRequestWS(db, userID, IncomingMessage)
+
+		case "group_invitation":
+			HandleGroupInvitationWS(db, userID, IncomingMessage)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
@@ -471,6 +475,67 @@ func HandleFollowRequestWS(db *sql.DB, followerID int, msg IncomingMessage) {
 		}
 	} else {
 		log.Printf("ℹ️ User %d is offline; follow request saved to database, will be delivered when online", followedID)
+	}
+	ClientsMutex.Unlock()
+}
+
+// HandleGroupInvitationWS sends a real-time invitation notification to the invitee if they're online
+func HandleGroupInvitationWS(db *sql.DB, inviterID int, msg IncomingMessage) {
+	inviteeID := msg.To
+	if inviteeID <= 0 {
+		log.Printf("❌ Invalid invitee user ID in group invitation from user %d", inviterID)
+		return
+	}
+
+	groupID := msg.GroupID
+	if groupID <= 0 {
+		log.Printf("❌ Invalid group ID in invitation from user %d to user %d", inviterID, inviteeID)
+		return
+	}
+
+	// Fetch inviter and group info for payload
+	inviter, ierr := models.GetUserByID(db, inviterID)
+	var inviterName string
+	var inviterAvatar *string
+	if ierr == nil && inviter != nil {
+		inviterName = inviter.FirstName + " " + inviter.LastName
+		inviterAvatar = inviter.AvatarPath
+	}
+
+	var groupInfo *models.Group
+	if g, gerr := models.GetGroupByID(db, groupID); gerr == nil {
+		groupInfo = g
+	}
+
+	// Build notification payload
+	notifPayload := map[string]interface{}{
+		"type":          "group_invitation",
+		"inviter_id":    inviterID,
+		"inviter_name":  inviterName,
+		"group_id":      groupID,
+		"timestamp":     time.Now().Format("2006-01-02 15:04:05"),
+	}
+	if inviterAvatar != nil {
+		notifPayload["inviter_avatar"] = *inviterAvatar
+	}
+	if groupInfo != nil {
+		notifPayload["group_name"] = groupInfo.Title
+	}
+
+	responseJSON, _ := json.Marshal(notifPayload)
+
+	// Send real-time notification if recipient is online
+	ClientsMutex.Lock()
+	if recipientConn, exists := Clients[inviteeID]; exists {
+		err := recipientConn.WriteMessage(websocket.TextMessage, responseJSON)
+		if err != nil {
+			log.Printf("❌ Failed to send real-time group invitation to user %d: %v", inviteeID, err)
+			delete(Clients, inviteeID)
+		} else {
+			log.Printf("📤 Real-time group invitation sent to user %d from user %d", inviteeID, inviterID)
+		}
+	} else {
+		log.Printf("ℹ️ User %d is offline; group invitation saved to database, will be delivered when online", inviteeID)
 	}
 	ClientsMutex.Unlock()
 }
