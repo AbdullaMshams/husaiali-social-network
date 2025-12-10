@@ -69,6 +69,12 @@ func HandleCreateGroup(db *sql.DB) http.HandlerFunc {
 			// File was uploaded
 			defer file.Close()
 
+			if err := os.MkdirAll("uploads/groups", 0755); err != nil {
+				log.Printf("CreateGroup: failed to create uploads directory: %v", err)
+				http.Error(w, `{"error":"failed to save image"}`, http.StatusInternalServerError)
+				return
+			}
+
 			// Generate unique filename
 			timestamp := fmt.Sprintf("%d", time.Now().Unix())
 			filename := fmt.Sprintf("%s_%s", timestamp, header.Filename)
@@ -109,6 +115,12 @@ func HandleCreateGroup(db *sql.DB) http.HandlerFunc {
 			defer logoFile.Close()
 
 			// Generate unique filename
+			if err := os.MkdirAll("uploads/groups", 0755); err != nil {
+				log.Printf("CreateGroup: failed to create uploads directory: %v", err)
+				http.Error(w, `{"error":"failed to save logo image"}`, http.StatusInternalServerError)
+				return
+			}
+
 			timestamp := fmt.Sprintf("%d", time.Now().Unix())
 			filename := fmt.Sprintf("%s_%s", timestamp, logoHeader.Filename)
 			filepath := fmt.Sprintf("uploads/groups/%s", filename)
