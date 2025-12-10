@@ -203,6 +203,9 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 		case "chat_message":
 			processMessage(db, userID, IncomingMessage)
+
+		case "follow_request":
+			HandleFollowRequestWS(db, userID, IncomingMessage)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
@@ -417,4 +420,57 @@ func sendChatHistory(db *sql.DB, conn *websocket.Conn, room string, userID int) 
 	} else {
 		log.Printf("✅ Sent %d chat history messages to user for room %s", len(outgoingMessages), room)
 	}
+}
+
+// HandleFollowRequestWS handles a follow request sent via WebSocket
+// Sends real-time notification to recipient if they're online
+func HandleFollowRequestWS(db *sql.DB, followerID int, msg IncomingMessage) {
+	followedID := msg.To
+
+	if followedID <= 0 {
+		log.Printf("❌ Invalid followed user ID in follow request from user %d", followerID)
+		return
+	}
+
+	// Create the follow request in the database (this also inserts a notification)
+	err := models.FollowUser(db, followerID, followedID)
+	if err != nil {
+		log.Printf("❌ Failed to create follow request from %d to %d: %v", followerID, followedID, err)
+		return
+	}
+
+	// Fetch follower details for the notification payload
+	follower, err := models.GetUserByID(db, followerID)
+	if err != nil {
+		log.Printf("⚠️ Could not fetch follower info for real-time notification: %v", err)
+		return
+	}
+
+	// Build notification message
+	notifPayload := map[string]interface{}{
+		"type":              "follow_request",
+		"follower_id":       followerID,
+		"follower_name":     follower.FirstName + " " + follower.LastName,
+		"timestamp":         time.Now().Format("2006-01-02 15:04:05"),
+	}
+	if follower.AvatarPath != nil {
+		notifPayload["follower_avatar"] = *follower.AvatarPath
+	}
+
+	responseJSON, _ := json.Marshal(notifPayload)
+
+	// Send real-time notification if recipient is online
+	ClientsMutex.Lock()
+	if recipientConn, exists := Clients[followedID]; exists {
+		err := recipientConn.WriteMessage(websocket.TextMessage, responseJSON)
+		if err != nil {
+			log.Printf("❌ Failed to send real-time follow notification to user %d: %v", followedID, err)
+			delete(Clients, followedID)
+		} else {
+			log.Printf("📤 Real-time follow request notification sent to user %d from user %d", followedID, followerID)
+		}
+	} else {
+		log.Printf("ℹ️ User %d is offline; follow request saved to database, will be delivered when online", followedID)
+	}
+	ClientsMutex.Unlock()
 }
