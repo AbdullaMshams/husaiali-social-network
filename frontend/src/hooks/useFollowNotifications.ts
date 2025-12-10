@@ -52,6 +52,24 @@ export function useFollowNotifications() {
           return;
         }
 
+        // Join request notification (for group owners)
+        if (message.type === 'join_request') {
+          const groupName = message.group_name || 'your group';
+          const requester = message.requester_name || `User ${message.requester_id}`;
+          toast.info(`${requester} requested to join ${groupName}!`, {
+            description: `Received at ${message.timestamp}`,
+            action: {
+              label: 'View Requests',
+              onClick: () => {
+                window.location.href = '/chats';
+              },
+            },
+            duration: 7000,
+          });
+          console.log('📩 Join request notification received:', message);
+          return;
+        }
+
       } catch (error) {
         console.error('Failed to parse WebSocket message:', error);
       }

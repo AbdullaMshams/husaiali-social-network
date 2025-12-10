@@ -210,6 +210,9 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 		case "group_invitation":
 			HandleGroupInvitationWS(db, userID, IncomingMessage)
+
+		case "join_request":
+			HandleJoinRequestWS(db, userID, IncomingMessage)
 		}
 
 		log.Printf("🔄 Finished processing message type: %s, returning to read loop...", IncomingMessage.Type)
@@ -536,6 +539,69 @@ func HandleGroupInvitationWS(db *sql.DB, inviterID int, msg IncomingMessage) {
 		}
 	} else {
 		log.Printf("ℹ️ User %d is offline; group invitation saved to database, will be delivered when online", inviteeID)
+	}
+	ClientsMutex.Unlock()
+}
+
+// HandleJoinRequestWS sends a real-time join request notification to the group owner
+// It assumes the persistent join request is created by the HTTP controller; this handler
+// only delivers a real-time notification to the owner if they're online.
+func HandleJoinRequestWS(db *sql.DB, requesterID int, msg IncomingMessage) {
+	// Use msg.To if provided (owner id), otherwise resolve using group_id
+	ownerID := msg.To
+	groupID := msg.GroupID
+
+	var groupInfo *models.Group
+	if groupID > 0 {
+		if g, err := models.GetGroupByID(db, groupID); err == nil && g != nil {
+			groupInfo = g
+			if ownerID == 0 {
+				ownerID = g.OwnerID
+			}
+		}
+	}
+
+	if ownerID <= 0 {
+		log.Printf("❌ Could not determine owner for join request from %d (group %d)", requesterID, groupID)
+		return
+	}
+
+	// Build payload using requester and group info
+	requester, rerr := models.GetUserByID(db, requesterID)
+	var requesterName string
+	var requesterAvatar *string
+	if rerr == nil && requester != nil {
+		requesterName = requester.FirstName + " " + requester.LastName
+		requesterAvatar = requester.AvatarPath
+	}
+
+	payload := map[string]interface{}{
+		"type":          "join_request",
+		"requester_id":  requesterID,
+		"requester_name": requesterName,
+		"group_id":      groupID,
+		"timestamp":     time.Now().Format("2006-01-02 15:04:05"),
+	}
+	if requesterAvatar != nil {
+		payload["requester_avatar"] = *requesterAvatar
+	}
+	if groupInfo != nil {
+		payload["group_name"] = groupInfo.Title
+	}
+
+	responseJSON, _ := json.Marshal(payload)
+
+	// Send real-time notification to owner if online
+	ClientsMutex.Lock()
+	if conn, exists := Clients[ownerID]; exists {
+		if err := conn.WriteMessage(websocket.TextMessage, responseJSON); err != nil {
+			log.Printf("❌ Failed to send join request notification to owner %d: %v", ownerID, err)
+			delete(Clients, ownerID)
+		} else {
+			log.Printf("📤 Real-time join request notification sent to owner %d from user %d", ownerID, requesterID)
+		}
+	} else {
+		log.Printf("ℹ️ Owner %d is offline; join request persisted in DB (owner will see later)", ownerID)
 	}
 	ClientsMutex.Unlock()
 }

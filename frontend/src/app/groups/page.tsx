@@ -181,6 +181,19 @@ const currentUserId = user?.id;
     try {
       await groupService.requestJoinGroup(groupId);
       setSuccess('Join request sent!');
+      // Send a short-lived WebSocket message to notify owner in real-time
+      try {
+        const ownerId = groups?.find(g => g.id === groupId)?.owner_id || selectedGroup?.group.owner_id || 0;
+        if (ownerId && currentUserId) {
+          const ws = new WebSocket('ws://localhost:8082/ws');
+          ws.onopen = () => {
+            ws.send(JSON.stringify({ type: 'join_request', to: ownerId, group_id: groupId }));
+            ws.close();
+          };
+        }
+      } catch (err) {
+        console.warn('Could not send real-time join_request WS message', err);
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('already a member')) {
