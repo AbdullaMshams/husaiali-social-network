@@ -13,6 +13,11 @@ import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
 import LandingPage from '@/components/AuthPage/LandingPage';
+import CreatePostDialog from '@/components/CreatePostDialog';
+import { ThumbsUp, ThumbsDown, MessageCircle, X } from 'lucide-react';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { getAvatarUrl } from '@/lib/avatar';
+import HomeNavbar from '@/components/HomeNavbar';
 
 type Visibility = 'public' | 'followers' | 'private';
 
@@ -23,6 +28,10 @@ type Post = {
   image_path?: string;
   visibility: Visibility;
   created_at: string;
+  likes_count?: number;
+  dislikes_count?: number;
+  viewer_reaction?: "like" | "dislike" | "";
+  comments_count?: number;
   user?: {
     id: number;
     first_name: string;
@@ -53,6 +62,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [createPostOpen, setCreatePostOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ url: string; postId: number } | null>(null);
 
   // Recent chats state
   const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
@@ -188,30 +199,117 @@ export default function HomePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Shared function to load and enrich posts
+  const loadFeed = async () => {
+    if (!currentUser) return;
+    
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`${BACKEND}/api/posts/feed?limit=50`, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error(`Feed error: ${res.status}`);
+      const data: Post[] = await res.json();
+      
+      // Enrich posts with user info (batch fetch unique user IDs)
+      const uniqueUserIds = [...new Set(data.map(p => p.user_id).filter(Boolean))];
+      const userMap = new Map();
+      
+      await Promise.all(
+        uniqueUserIds.map(async (userId) => {
+          try {
+            const userRes = await fetch(`${BACKEND}/api/users/profile/${userId}`, {
+              method: 'GET',
+              credentials: 'include',
+            });
+            if (userRes.ok) {
+              const userData = await userRes.json();
+              userMap.set(userId, {
+                id: userData.profile.id,
+                first_name: userData.profile.firstName,
+                last_name: userData.profile.lastName,
+                nickname: userData.profile.nickname || undefined,
+                avatar: userData.profile.avatarPath || undefined,
+              });
+            }
+          } catch (err) {
+            console.error(`Failed to load user info for ${userId}:`, err);
+          }
+        })
+      );
+      
+      // Attach user info to posts
+      const enrichedPosts = data.map(post => ({
+        ...post,
+        user: post.user || userMap.get(post.user_id),
+        comments_count: post.comments_count || 0,
+      }));
+      
+      setPosts(enrichedPosts);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Failed to load feed';
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Load all posts feed (only when user is authenticated)
   useEffect(() => {
     if (!currentUser || checkingAuth) return;
-    
-    async function loadFeed() {
-      setError(null);
-      try {
-        const res = await fetch(`${BACKEND}/api/posts/feed?limit=50`, {
-          method: 'GET',
-          cache: 'no-store',
-          credentials: 'include',
-        });
-        if (!res.ok) throw new Error(`Feed error: ${res.status}`);
-        const data: Post[] = await res.json();
-        setPosts(data);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : 'Failed to load feed';
-        setError(msg);
-      } finally {
-        setLoading(false);
-      }
-    }
     loadFeed();
   }, [currentUser, checkingAuth]);
+
+  const handlePostCreated = () => {
+    loadFeed();
+  };
+
+  async function reactToPost(postId: number, reaction: "like" | "dislike" | "none") {
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+
+        let likes = p.likes_count ?? 0;
+        let dislikes = p.dislikes_count ?? 0;
+        const prevReaction = p.viewer_reaction ?? "";
+
+        if (prevReaction === "like") likes -= 1;
+        if (prevReaction === "dislike") dislikes -= 1;
+
+        let nextReaction: Post["viewer_reaction"] = "";
+        if (reaction === "like") {
+          likes += 1;
+          nextReaction = "like";
+        } else if (reaction === "dislike") {
+          dislikes += 1;
+          nextReaction = "dislike";
+        }
+
+        return {
+          ...p,
+          likes_count: likes,
+          dislikes_count: dislikes,
+          viewer_reaction: nextReaction,
+        };
+      })
+    );
+
+    try {
+      const res = await fetch(`${BACKEND}/api/posts/${postId}/reactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ reaction }),
+      });
+      if (!res.ok) throw new Error(`Reaction error: ${res.status}`);
+    } catch (e: unknown) {
+      // Revert on error by reloading feed
+      loadFeed();
+    }
+  }
 
   // Show landing page if not authenticated
   if (checkingAuth) {
@@ -230,19 +328,22 @@ export default function HomePage() {
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <div className="min-h-screen bg-background p-6 relative">
+        <div className="min-h-screen bg-background relative">
+          {/* Navbar - Full Width */}
+          <HomeNavbar pageName="Home Feed" />
           <div className="max-w-7xl mx-auto">
-            {/* Header - Above both columns */}
-            <div className="flex items-center justify-between mb-6">
-              <h1 className="text-4xl font-heading text-[var(--text)]">Home Feed</h1>
+            <div className="px-6 pb-6">
+              {/* Create Post Button */}
               {currentUser && (
-                <Link href="/posts">
-                  <button className="px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
+                <div className="flex justify-end mb-6">
+                  <button 
+                    onClick={() => setCreatePostOpen(true)}
+                    className="px-6 py-3 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                  >
                     Create Post
                   </button>
-                </Link>
+                </div>
               )}
-            </div>
 
             {/* Two Column Layout - Feed + Recent Chats */}
             <div className="flex gap-6">
@@ -265,14 +366,15 @@ export default function HomePage() {
 
             {/* Empty State */}
             {!loading && posts.length === 0 && !error && (
-              <div className="p-12 text-center bg-[var(--foreground)] border-4 border-border rounded-base shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
-                <p className="text-[var(--text-secondary)] font-base text-lg">No posts yet. Be the first to post!</p>
+              <div className="p-12 text-center bg-[var(--foreground)] border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]">
+                <p className="text-[var(--text)]/70 font-base text-lg">No posts yet. Be the first to post!</p>
                 {currentUser && (
-                  <Link href="/posts">
-                    <button className="mt-6 px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
-                      Create Your First Post
-                    </button>
-                  </Link>
+                  <button 
+                    onClick={() => setCreatePostOpen(true)}
+                    className="mt-6 px-6 py-3 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                  >
+                    Create Your First Post
+                  </button>
                 )}
               </div>
             )}
@@ -289,36 +391,55 @@ export default function HomePage() {
                       {/* Post Header */}
                       <div className="flex items-center justify-between pb-4 border-b-2 border-border/30">
                         <div className="flex items-center gap-4">
-                          {/* User Avatar */}
-                          <div className="w-12 h-12 bg-main rounded-base border-2 border-border flex items-center justify-center font-heading font-bold text-[var(--background)] shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]">
-                            {post.user?.first_name?.[0]}
-                            {post.user?.last_name?.[0]}
-                          </div>
-                          {/* User Info */}
-                          <div>
-                            <p className="font-heading text-[var(--text)]">
-                              {post.user?.first_name} {post.user?.last_name}
-                            </p>
-                            <p className="text-xs font-base text-[var(--text-secondary)]">
-                              @{post.user?.nickname || `user_${post.user_id}`}
-                            </p>
-                          </div>
+                          {/* User Avatar - Clickable */}
+                          <button
+                            onClick={() => router.push(`/profile/${post.user_id}`)}
+                            className="flex items-center gap-4 hover:opacity-80 transition-opacity"
+                          >
+                            <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden">
+                              {post.user ? (
+                                <img
+                                  src={getAvatarUrl(
+                                    post.user.avatar,
+                                    post.user.first_name || '',
+                                    post.user.last_name || '',
+                                    BACKEND
+                                  )}
+                                  alt="User avatar"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-[var(--main)] flex items-center justify-center font-heading font-bold text-[var(--background)]">
+                                  {post.user_id.toString()[0]}
+                                </div>
+                              )}
+                            </div>
+                            {/* User Info */}
+                            <div>
+                              <p className="font-heading text-[var(--text)]">
+                                {post.user ? `${post.user.first_name} ${post.user.last_name}` : `User ${post.user_id}`}
+                              </p>
+                              <p className="text-xs font-base text-[var(--text)]/70">
+                                @{post.user?.nickname || `user_${post.user_id}`}
+                              </p>
+                            </div>
+                          </button>
                         </div>
                         {/* Visibility Badge */}
                         <span
-                          className={`px-3 py-1 rounded-base border-2 border-border text-xs font-heading ${
+                          className={`px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] ${
                             post.visibility === 'public'
-                              ? 'bg-green-100 text-green-700'
+                              ? 'bg-green-500 text-white'
                               : post.visibility === 'followers'
-                              ? 'bg-yellow-100 text-yellow-700'
-                              : 'bg-purple-100 text-purple-700'
+                              ? 'bg-yellow-500 text-white'
+                              : 'bg-purple-500 text-white'
                           }`}
                         >
                           {post.visibility === 'public'
-                            ? '🌍 Public'
+                            ? 'Public'
                             : post.visibility === 'followers'
-                            ? '👥 Followers'
-                            : '🔒 Private'}
+                            ? 'Followers'
+                            : 'Private'}
                         </span>
                       </div>
 
@@ -331,18 +452,21 @@ export default function HomePage() {
 
                       {/* Post Image */}
                       {post.image_path && (
-                        <div className="rounded-base border-2 border-border overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)]">
+                        <div 
+                          className="rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)] cursor-pointer hover:opacity-90 transition-opacity"
+                          onClick={() => setImagePreview({ url: `${BACKEND}${post.image_path}`, postId: post.id })}
+                        >
                           <img
                             src={`${BACKEND}${post.image_path}`}
                             alt="post content"
-                            className="w-full object-contain max-h-96 bg-secondary-background"
+                            className="w-full object-contain max-h-96 bg-[var(--secondary-background)]"
                           />
                         </div>
                       )}
 
-                      {/* Post Footer */}
-                      <div className="pt-4 border-t-2 border-border/30 flex items-center justify-between text-xs text-[var(--text-secondary)] font-base">
-                        <time>
+                      {/* Post Footer - Actions */}
+                      <div className="pt-4 border-t-2 border-[var(--border)]/30 flex items-center justify-between">
+                        <time className="text-xs font-base text-[var(--text)]/70">
                           {new Date(post.created_at).toLocaleDateString('en-US', {
                             year: 'numeric',
                             month: 'short',
@@ -351,9 +475,43 @@ export default function HomePage() {
                             minute: '2-digit',
                           })}
                         </time>
-                        <button className="px-3 py-1 border-2 border-border rounded-base hover:bg-main hover:text-[var(--background)] transition-colors font-heading">
-                          Like
-                        </button>
+                        
+                        <div className="flex items-center gap-3">
+                          {/* Like Button */}
+                          <button
+                            onClick={() => reactToPost(post.id, post.viewer_reaction === "like" ? "none" : "like")}
+                            className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
+                              post.viewer_reaction === "like"
+                                ? 'bg-[var(--main)] text-[var(--background)]'
+                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
+                          >
+                            <ThumbsUp className="w-4 h-4" />
+                            <span>{post.likes_count ?? 0}</span>
+                          </button>
+
+                          {/* Dislike Button */}
+                          <button
+                            onClick={() => reactToPost(post.id, post.viewer_reaction === "dislike" ? "none" : "dislike")}
+                            className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
+                              post.viewer_reaction === "dislike"
+                                ? 'bg-red-500 text-white'
+                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
+                          >
+                            <ThumbsDown className="w-4 h-4" />
+                            <span>{post.dislikes_count ?? 0}</span>
+                          </button>
+
+                          {/* Comments Button */}
+                          <button
+                            onClick={() => router.push(`/posts/${post.id}`)}
+                            className="flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span>{post.comments_count ?? 0}</span>
+                          </button>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -531,7 +689,36 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
-  );
-}
+        </div>
+
+        {/* Create Post Dialog */}
+          <CreatePostDialog 
+            open={createPostOpen} 
+            onOpenChange={setCreatePostOpen}
+            onPostCreated={handlePostCreated}
+          />
+
+          {/* Image Preview Dialog */}
+          <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
+            <DialogContent className="max-w-4xl border-4 border-[var(--border)] bg-[var(--foreground)] p-0">
+              {imagePreview && (
+                <div className="relative">
+                  <button
+                    onClick={() => setImagePreview(null)}
+                    className="absolute top-4 right-4 z-10 w-10 h-10 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base flex items-center justify-center hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                  <img
+                    src={imagePreview.url}
+                    alt="Post preview"
+                    className="w-full h-auto max-h-[80vh] object-contain"
+                  />
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        </SidebarInset>
+      </SidebarProvider>
+    );
+  }

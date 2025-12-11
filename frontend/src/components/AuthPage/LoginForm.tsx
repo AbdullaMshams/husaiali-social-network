@@ -10,7 +10,7 @@ interface LoginFormProps {
   onSubmit: (credentials: { email: string; password: string }) => Promise<void>;
 }
 
-export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: LoginFormProps) {
+export default function LoginForm({ isLoading, onSubmit}: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);

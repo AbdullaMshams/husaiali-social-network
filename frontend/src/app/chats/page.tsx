@@ -17,6 +17,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 import { toast } from 'sonner';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import AppSidebar from '@/components/AppSidebar';
 
 // Combined chat type for unified display
 type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
@@ -557,9 +559,12 @@ export default function ChatsPage() {
 
   return (
     <ProtectedRoute>
-      <div className="h-screen overflow-hidden bg-background">
-      {/* Three-Panel Resizable Layout */}
-      <PanelGroup direction="horizontal" className="h-full">
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="h-screen overflow-hidden bg-background">
+            {/* Three-Panel Resizable Layout */}
+            <PanelGroup direction="horizontal" className="h-full">
 
         {/* LEFT PANEL - Chat List + Messages (Side by Side) */}
         <Panel defaultSize={80}>
@@ -1116,7 +1121,10 @@ export default function ChatsPage() {
             </Panel>
           </PanelGroup>
         </Panel>
-      </PanelGroup>
+            </PanelGroup>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
 
       {/* Events Dialog */}
       <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
@@ -1617,7 +1625,6 @@ export default function ChatsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
     </ProtectedRoute>
   );
 }

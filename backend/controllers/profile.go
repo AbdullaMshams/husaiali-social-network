@@ -31,9 +31,6 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// ====================================================================
-		// STEP 1: Extract and validate profile user ID from URL path
-		// ====================================================================
 		pathID := strings.TrimPrefix(r.URL.Path, "/api/users/profile/")
 		profileID, err := strconv.Atoi(pathID)
 		if err != nil || profileID <= 0 {
@@ -41,15 +38,9 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		// ====================================================================
-		// STEP 2: Authenticate current visitor (optional - guest allowed)
-		// ====================================================================
 		currentUserID, authErr := GetAuthenticatedUserID(db, r)
 		isAuthenticated := authErr == nil
 
-		// ====================================================================
-		// STEP 3: Fetch complete profile data (heavy query with counts)
-		// ====================================================================
 		profileUser, err := models.GetUserProfileByID(db, profileID)
 		if err == sql.ErrNoRows {
 			http.Error(w, "User not found", http.StatusNotFound)
@@ -83,9 +74,7 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 			}
 		}
 
-		// ====================================================================
-		// STEP 5: Apply privacy rules
-		// ====================================================================
+	
 		// User can view full profile if:
 		// - Profile is public, OR
 		// - Visitor is the owner, OR
@@ -146,6 +135,7 @@ func UpdateProfileHandler(db *sql.DB) http.HandlerFunc {
 			LastName        *string `json:"lastName"`
 			Nickname        *string `json:"nickname"`
 			AboutMe         *string `json:"aboutMe"`
+			Avatar          *string `json:"avatar"`
 			CurrentPassword *string `json:"currentPassword"`
 			NewPassword     *string `json:"newPassword"`
 		}
@@ -232,6 +222,15 @@ func UpdateProfileHandler(db *sql.DB) http.HandlerFunc {
 			} else {
 				updates = append(updates, "about_me = ?")
 				args = append(args, aboutMe)
+			}
+		}
+		if input.Avatar != nil {
+			avatar := strings.TrimSpace(*input.Avatar)
+			if avatar == "" {
+				updates = append(updates, "avatar = NULL")
+			} else {
+				updates = append(updates, "avatar = ?")
+				args = append(args, avatar)
 			}
 		}
 

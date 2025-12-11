@@ -11,6 +11,8 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import FollowersFollowingDialog from "@/components/FollowersFollowingDialog";
 import { sendFollowRequest, unfollow } from "@/lib/api/follows";
 import { getAvatarUrl } from "@/lib/avatar";
+import { ThumbsUp, MessageCircle, X } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 type ProfileResponse = {
   profile: {
@@ -36,8 +38,21 @@ type ProfileResponse = {
 
 type Post = {
   id: number;
-  content: string;
+  user_id: number;
+  content?: string;
+  image_path?: string;
+  visibility: 'public' | 'followers' | 'private';
   created_at: string;
+  likes_count?: number;
+  dislikes_count?: number;
+  viewer_reaction?: "like" | "dislike" | "";
+  user?: {
+    id: number;
+    first_name: string;
+    last_name: string;
+    nickname?: string;
+    avatar?: string;
+  };
 };
 
 const API_BASE = "http://localhost:8082";
@@ -54,6 +69,7 @@ export default function VisitedProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [followersDialogOpen, setFollowersDialogOpen] = useState(false);
   const [followingDialogOpen, setFollowingDialogOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ url: string; postId: number } | null>(null);
 
   useEffect(() => {
     if (!profileId) {
@@ -93,7 +109,35 @@ export default function VisitedProfilePage() {
       const postsRes = await fetch(`${API_BASE}/api/users/${profileId}/posts`, {
         credentials: "include",
       });
-      if (postsRes.ok) setPosts(await postsRes.json());
+      if (postsRes.ok) {
+        const postsData = await postsRes.json();
+        // Enrich posts with user info
+        const enrichedPosts = await Promise.all(
+          postsData.map(async (post: Post) => {
+            if (!post.user && post.user_id) {
+              try {
+                const userRes = await fetch(`${API_BASE}/api/users/profile/${post.user_id}`, {
+                  credentials: 'include',
+                });
+                if (userRes.ok) {
+                  const userData = await userRes.json();
+                  post.user = {
+                    id: userData.profile.id,
+                    first_name: userData.profile.firstName,
+                    last_name: userData.profile.lastName,
+                    nickname: userData.profile.nickname || undefined,
+                    avatar: userData.profile.avatarPath || undefined,
+                  };
+                }
+              } catch (err) {
+                console.error('Failed to load user info:', err);
+              }
+            }
+            return post;
+          })
+        );
+        setPosts(enrichedPosts);
+      }
 
       setLoading(false);
     } catch (err: any) {
@@ -264,28 +308,71 @@ export default function VisitedProfilePage() {
                     </div>
                   </div>
 
-                  {/* Posts Section */}
+                  {/* Posts Section - 3 Column Grid */}
                   {context.canView && (
                     <div className="mt-6">
                       <h2 className="text-2xl font-heading text-[var(--text)] mb-4">{profile.nickname ?? profile.firstName}'s Posts</h2>
-                      <Card className="border-4 border-border shadow-shadow">
-                        <CardContent className="p-6">
-                          {posts.length === 0 ? (
-                            <p className="text-[var(--text-secondary)] text-sm font-base">No posts yet.</p>
-                          ) : (
-                            <ul className="space-y-3">
-                              {posts.map((p) => (
-                                <li
-                                  key={p.id}
-                                  className="text-sm bg-secondary-background border-2 border-border rounded-base p-4 font-base text-[var(--text)]"
-                                >
-                                  {p.content}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </CardContent>
-                      </Card>
+                      {posts.length === 0 ? (
+                        <Card className="border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)]">
+                          <CardContent className="p-6">
+                            <p className="text-[var(--text)]/70 text-sm font-base text-center">No posts yet.</p>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {posts.map((post) => (
+                            <Card
+                              key={post.id}
+                              className="border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer"
+                              onClick={() => router.push(`/posts/${post.id}`)}
+                            >
+                              <CardContent className="p-0">
+                                {/* Post Image or Content Preview */}
+                                {post.image_path ? (
+                                  <div className="relative">
+                                    <div className="aspect-square overflow-hidden">
+                                      <img
+                                        src={`${API_BASE}${post.image_path}`}
+                                        alt="Post"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </div>
+                                    {post.content && (
+                                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3">
+                                        <p className="text-white text-xs font-base line-clamp-2">
+                                          {post.content}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : post.content ? (
+                                  <div className="aspect-square p-4 bg-[var(--secondary-background)] flex flex-col justify-center">
+                                    <p className="text-sm font-base text-[var(--text)] line-clamp-8 text-left leading-relaxed">
+                                      {post.content}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="aspect-square bg-[var(--secondary-background)] flex items-center justify-center">
+                                    <p className="text-xs text-[var(--text)]/50">No content</p>
+                                  </div>
+                                )}
+                                
+                                {/* Post Footer - Compact */}
+                                <div className="p-3 border-t-2 border-[var(--border)]/30 flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <ThumbsUp className="w-3 h-3 text-[var(--text)]/70" />
+                                    <span className="text-xs font-base text-[var(--text)]/70">{post.likes_count ?? 0}</span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <MessageCircle className="w-3 h-3 text-[var(--text)]/70" />
+                                    <span className="text-xs font-base text-[var(--text)]/70">0</span>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -311,6 +398,27 @@ export default function VisitedProfilePage() {
                 />
               </>
             )}
+            
+            {/* Image Preview Dialog */}
+            <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
+              <DialogContent className="max-w-4xl border-4 border-[var(--border)] bg-[var(--foreground)] p-0">
+                {imagePreview && (
+                  <div className="relative">
+                    <button
+                      onClick={() => setImagePreview(null)}
+                      className="absolute top-4 right-4 z-10 w-10 h-10 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base flex items-center justify-center hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                    <img
+                      src={imagePreview.url}
+                      alt="Post preview"
+                      className="w-full h-auto max-h-[80vh] object-contain"
+                    />
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
           </SidebarProvider>
         );
       })()}

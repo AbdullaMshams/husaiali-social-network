@@ -261,6 +261,18 @@ func IsNicknameAvailable(db *sql.DB, nickname string) (bool, error) {
 	return count == 0, nil
 }
 
+// checks if an email is free to use
+func IsEmailAvailable(db *sql.DB, email string) (bool, error) {
+	var count int
+
+	err := db.QueryRow("SELECT COUNT(1) FROM users WHERE email = ?", email).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	// If count == 0, email is available (true). Otherwise, taken (false).
+	return count == 0, nil
+}
+
 // FOLLOW SYSTEM
 
 // CheckFollowStatus returns "none", "pending", "accepted", or "declined"
