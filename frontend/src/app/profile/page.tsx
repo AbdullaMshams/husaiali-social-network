@@ -11,6 +11,7 @@ import { respondToFollowRequest } from "@/lib/api/follows";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import EditProfileDialog from "@/components/EditProfileDialog";
 import FollowersFollowingDialog from "@/components/FollowersFollowingDialog";
+import { getAvatarUrl } from "@/lib/avatar";
 
 type ProfileResponse = {
   profile: {
@@ -177,9 +178,12 @@ export default function ProfilePage() {
         const { profile } = data;
         const createdDate = profile.createdAt || profile.created_at;
         const createdYear = createdDate ? new Date(createdDate).getFullYear() : new Date().getFullYear();
-        const profileImageUrl = profile.avatarPath 
-          ? `${API_BASE}${profile.avatarPath}` 
-          : null;
+        const profileImageUrl = getAvatarUrl(
+          profile.avatarPath,
+          profile.firstName,
+          profile.lastName,
+          API_BASE
+        );
 
         return (
           <SidebarProvider>
@@ -195,17 +199,57 @@ export default function ProfilePage() {
                     <Card className="border-4 border-border shadow-shadow">
                       <CardContent className="flex flex-col gap-6 p-6 md:flex-row">
                         {/* Avatar with fixed aspect ratio */}
-                        <div className="mx-auto w-full max-w-[260px] aspect-square overflow-hidden rounded-base border-4 border-border bg-secondary-background md:w-2/5">
-                          {profileImageUrl ? (
-                            <img
-                              src={profileImageUrl}
-                              alt="Profile"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-lg font-heading text-[var(--text)]">
-                              {profile.firstName[0]}{profile.lastName[0]}
-                            </div>
+                        <div className="mx-auto w-full max-w-[260px] aspect-square overflow-hidden rounded-base border-4 border-[var(--border)] bg-[var(--secondary-background)] md:w-2/5 relative group">
+                          <img
+                            src={profileImageUrl}
+                            alt="Profile"
+                            className="w-full h-full object-cover"
+                          />
+                          {/* Upload overlay - only show for owner */}
+                          {data.context.isOwner && (
+                            <label className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  
+                                  const formData = new FormData();
+                                  formData.append('avatar', file);
+                                  
+                                  try {
+                                    const res = await fetch(`${API_BASE}/api/uploads/avatar`, {
+                                      method: 'POST',
+                                      body: formData,
+                                      credentials: 'include',
+                                    });
+                                    
+                                    if (res.ok) {
+                                      const uploadData = await res.json();
+                                      // Update profile with new avatar path
+                                      const updateRes = await fetch(`${API_BASE}/api/users/profile`, {
+                                        method: 'PATCH',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        credentials: 'include',
+                                        body: JSON.stringify({ avatar: uploadData.url }),
+                                      });
+                                      
+                                      if (updateRes.ok) {
+                                        // Reload profile to show new avatar
+                                        loadProfile();
+                                      }
+                                    }
+                                  } catch (err) {
+                                    console.error('Upload error:', err);
+                                  }
+                                }}
+                              />
+                              <span className="text-white font-heading text-sm px-4 py-2 bg-[var(--main)] border-2 border-[var(--border)] rounded-base">
+                                Upload Avatar
+                              </span>
+                            </label>
                           )}
                         </div>
 

@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import FollowersFollowingDialog from "@/components/FollowersFollowingDialog";
 import { sendFollowRequest, unfollow } from "@/lib/api/follows";
+import { getAvatarUrl } from "@/lib/avatar";
 
 type ProfileResponse = {
   profile: {
@@ -145,9 +146,12 @@ export default function VisitedProfilePage() {
         const { profile, context } = data;
         const createdDate = profile.createdAt || profile.created_at;
         const createdYear = createdDate ? new Date(createdDate).getFullYear() : new Date().getFullYear();
-        const profileImageUrl = profile.avatarPath 
-          ? `${API_BASE}${profile.avatarPath}` 
-          : null;
+        const profileImageUrl = getAvatarUrl(
+          profile.avatarPath,
+          profile.firstName,
+          profile.lastName,
+          API_BASE
+        );
 
         return (
           <SidebarProvider>
@@ -163,18 +167,12 @@ export default function VisitedProfilePage() {
                     <Card className="border-4 border-border shadow-shadow">
                       <CardContent className="flex flex-col gap-6 p-6 md:flex-row">
                         {/* Avatar with fixed aspect ratio */}
-                        <div className="mx-auto w-full max-w-[260px] aspect-square overflow-hidden rounded-base border-4 border-border bg-secondary-background md:w-2/5">
-                          {profileImageUrl ? (
-                            <img
-                              src={profileImageUrl}
-                              alt="Profile"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-lg font-heading text-[var(--text)]">
-                              {profile.firstName[0]}{profile.lastName[0]}
-                            </div>
-                          )}
+                        <div className="mx-auto w-full max-w-[260px] aspect-square overflow-hidden rounded-base border-4 border-[var(--border)] bg-[var(--secondary-background)] md:w-2/5">
+                          <img
+                            src={profileImageUrl}
+                            alt="Profile"
+                            className="w-full h-full object-cover"
+                          />
                         </div>
 
                         <div className="flex w-full flex-col gap-4 md:w-3/5">

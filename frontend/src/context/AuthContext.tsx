@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const handleLogout = async () => {
     await logoutUser(); // API call to clear cookie on backend/browser
     setUser(null);      // Clear local state
-    router.push('/login'); // Redirect to login page
+    router.push('/'); // Redirect to landing page
   };
 
   // The core function that runs on app startup

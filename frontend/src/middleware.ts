@@ -4,8 +4,6 @@ import type { NextRequest } from 'next/server';
 // List of valid routes in the application
 const validRoutes = [
   '/',
-  '/login',
-  '/register',
   '/posts',
   '/profile',
   '/chats',

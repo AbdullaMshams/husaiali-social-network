@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 interface LoginFormProps {
   isLoading: boolean;
   onSubmit: (credentials: { email: string; password: string }) => Promise<void>;
-  onSwitchToRegister: () => void;
 }
 
 export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: LoginFormProps) {
@@ -21,12 +20,27 @@ export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: L
     setValidationError(null);
 
     if (!email || !password) {
-      setValidationError('Please fill in all fields');
+      setValidationError('Please fill in all fields to continue');
+      return;
+    }
+
+    if (!email.trim()) {
+      setValidationError('Please enter your email address');
       return;
     }
 
     if (!email.includes('@')) {
-      setValidationError('Please enter a valid email');
+      setValidationError('Please enter a valid email address (e.g., name@example.com)');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setValidationError('Email format is invalid. Please check and try again');
+      return;
+    }
+
+    if (!password.trim()) {
+      setValidationError('Please enter your password');
       return;
     }
 
@@ -37,7 +51,7 @@ export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: L
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Email Field */}
       <div className="space-y-2">
-        <Label htmlFor="login-email" className="font-heading text-foreground">
+        <Label htmlFor="login-email" className="font-heading text-[var(--text)]">
           Email Address
         </Label>
         <Input
@@ -47,14 +61,14 @@ export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: L
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={isLoading}
-          className="border-2 border-border rounded-base bg-background px-4 py-3 font-base focus:outline-none focus:ring-2 focus:ring-main"
+          className="border-2 border-[var(--border)] rounded-base bg-[var(--background)] px-4 py-3 font-base focus:outline-none focus:ring-2 focus:ring-[var(--main)]"
           aria-label="Email address"
         />
       </div>
 
       {/* Password Field */}
       <div className="space-y-2">
-        <Label htmlFor="login-password" className="font-heading text-foreground">
+        <Label htmlFor="login-password" className="font-heading text-[var(--text)]">
           Password
         </Label>
         <Input
@@ -64,15 +78,15 @@ export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: L
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           disabled={isLoading}
-          className="border-2 border-border rounded-base bg-background px-4 py-3 font-base focus:outline-none focus:ring-2 focus:ring-main"
+          className="border-2 border-[var(--border)] rounded-base bg-[var(--background)] px-4 py-3 font-base focus:outline-none focus:ring-2 focus:ring-[var(--main)]"
           aria-label="Password"
         />
       </div>
 
       {/* Validation Error */}
       {validationError && (
-        <div className="p-3 bg-red-100 border-2 border-red-500 rounded-base">
-          <p className="text-sm font-base text-red-700">{validationError}</p>
+        <div className="p-4 bg-red-50 border-4 border-red-600 rounded-base shadow-[4px_4px_0px_0px_rgba(220,38,38,0.3)]">
+          <p className="text-sm font-base text-red-800 font-bold">{validationError}</p>
         </div>
       )}
 
@@ -80,22 +94,10 @@ export default function LoginForm({ isLoading, onSubmit, onSwitchToRegister }: L
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full px-6 py-3 bg-main text-main-foreground border-2 border-border rounded-base font-heading font-bold hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+        className="w-full px-6 py-3 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base font-heading font-bold hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
       >
         {isLoading ? 'Signing In...' : 'Sign In'}
       </button>
-
-      {/* Register Link */}
-      <div className="flex items-center justify-center gap-2 pt-4 border-t-2 border-border/30">
-        <p className="text-sm font-base text-foreground/70">New user?</p>
-        <button
-          type="button"
-          onClick={onSwitchToRegister}
-          className="text-sm font-heading text-main hover:underline transition-colors"
-        >
-          Create Account
-        </button>
-      </div>
     </form>
   );
 }

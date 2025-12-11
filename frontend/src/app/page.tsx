@@ -12,6 +12,7 @@ import { getAllGroups, requestJoinGroup, type Group } from '@/services/groupServ
 import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from 'sonner';
+import LandingPage from '@/components/AuthPage/LandingPage';
 
 type Visibility = 'public' | 'followers' | 'private';
 
@@ -51,6 +52,7 @@ export default function HomePage() {
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Recent chats state
   const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
@@ -177,14 +179,19 @@ export default function HomePage() {
         }
       } catch (err) {
         console.error('Not authenticated:', err);
+        setCurrentUser(null);
+      } finally {
+        setCheckingAuth(false);
       }
     }
     loadUser();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Load all posts feed
+  // Load all posts feed (only when user is authenticated)
   useEffect(() => {
+    if (!currentUser || checkingAuth) return;
+    
     async function loadFeed() {
       setError(null);
       try {
@@ -204,7 +211,20 @@ export default function HomePage() {
       }
     }
     loadFeed();
-  }, []);
+  }, [currentUser, checkingAuth]);
+
+  // Show landing page if not authenticated
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-[var(--main)]"></div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <LandingPage />;
+  }
 
   return (
     <SidebarProvider>

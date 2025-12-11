@@ -66,13 +66,13 @@ export default function RegisterStep2({
 
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-heading text-foreground">Choose Your Nickname</h2>
-      <p className="text-sm text-foreground/70 font-base">Optional but makes you easier to find</p>
+      <h2 className="text-2xl font-heading text-[var(--text)]">Choose Your Nickname</h2>
+      <p className="text-sm text-[var(--text)]/70 font-base">Optional but makes you easier to find</p>
 
       {/* Nickname Input */}
       <div className="space-y-2">
-        <Label htmlFor="nickname" className="font-heading text-foreground">
-          Nickname <span className="text-xs text-foreground/60">(optional)</span>
+        <Label htmlFor="nickname" className="font-heading text-[var(--text)]">
+          Nickname <span className="text-xs text-[var(--text)]/60">(optional)</span>
         </Label>
         <div className="relative">
           <Input
@@ -82,12 +82,12 @@ export default function RegisterStep2({
             value={formData.nickname}
             onChange={(e) => handleNicknameChange(e.target.value)}
             disabled={disabled}
-            className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
+            className={`border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base focus:outline-none focus:ring-2 ${
               nicknameStatus === 'taken'
                 ? 'border-red-500 focus:ring-red-500'
                 : nicknameStatus === 'available'
                   ? 'border-green-500 focus:ring-green-500'
-                  : 'border-border focus:ring-main'
+                  : 'border-[var(--border)] focus:ring-[var(--main)]'
             }`}
             aria-label="Nickname"
             aria-describedby={nicknameStatus ? 'nickname-status' : undefined}
@@ -128,21 +128,21 @@ export default function RegisterStep2({
         )}
 
         {errors.nickname && (
-          <p className="text-xs text-red-600 font-base">{errors.nickname}</p>
+          <p className="text-xs text-red-700 font-base font-bold mt-1">{errors.nickname}</p>
         )}
       </div>
 
       {/* Suggestion */}
-      <div className="p-4 bg-secondary-background border-2 border-border/50 rounded-base">
-        <p className="text-xs font-heading text-foreground mb-2">Suggestion:</p>
-        <p className="text-sm font-base text-foreground/80">
-          Use <span className="font-heading text-main">{suggestedNickname}</span> or create your own
+      <div className="p-4 bg-[var(--secondary-background)] border-2 border-[var(--border)]/50 rounded-base">
+        <p className="text-xs font-heading text-[var(--text)] mb-2">Suggestion:</p>
+        <p className="text-sm font-base text-[var(--text)]/80">
+          Use <span className="font-heading text-[var(--main)]">{suggestedNickname}</span> or create your own
         </p>
       </div>
 
       {/* Auto-generate Info */}
-      <div className="p-4 bg-background border-2 border-border/30 rounded-base">
-        <p className="text-xs font-base text-foreground/70">
+      <div className="p-4 bg-[var(--background)] border-2 border-[var(--border)]/30 rounded-base">
+        <p className="text-xs font-base text-[var(--text)]/70">
           💡 If you skip this, we'll generate a unique nickname automatically based on your name.
         </p>
       </div>

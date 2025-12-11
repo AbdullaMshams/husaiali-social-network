@@ -60,7 +60,7 @@ export default function AuthForm({ type }: AuthFormProps) {
         };
         
         await registerUser(userData);
-        router.push('/login?success=true'); 
+        router.push('/'); 
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unknown error occurred.');
@@ -165,7 +165,7 @@ export default function AuthForm({ type }: AuthFormProps) {
         <div className="mt-4 text-center text-sm">
           {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
           <a 
-            href={isLogin ? "/register" : "/login"} 
+            href="/" 
             className="underline underline-offset-4"
           >
             {isLogin ? "Sign up" : "Log in"}

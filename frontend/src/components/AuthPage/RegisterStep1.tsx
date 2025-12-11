@@ -92,13 +92,13 @@ export default function RegisterStep1({
 
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-heading text-foreground">Create Your Account</h2>
-      <p className="text-sm text-foreground/70 font-base">Enter your basic information</p>
+      <h2 className="text-2xl font-heading text-[var(--text)]">Create Your Account</h2>
+      <p className="text-sm text-[var(--text)]/70 font-base">Enter your basic information</p>
 
       <div className="grid grid-cols-2 gap-4">
         {/* First Name */}
         <div className="space-y-2">
-          <Label htmlFor="firstName" className="font-heading text-foreground">
+          <Label htmlFor="firstName" className="font-heading text-[var(--text)]">
             First Name *
           </Label>
           <Input
@@ -108,14 +108,14 @@ export default function RegisterStep1({
             value={formData.firstName}
             onChange={(e) => updateField('firstName', e.target.value)}
             disabled={disabled}
-            className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
-              errors.firstName ? 'border-red-500 focus:ring-red-500' : 'border-border focus:ring-main'
+            className={`border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base focus:outline-none focus:ring-2 ${
+              errors.firstName ? 'border-red-500 focus:ring-red-500' : 'border-[var(--border)] focus:ring-[var(--main)]'
             }`}
             aria-label="First name"
             aria-describedby={errors.firstName ? 'firstName-error' : undefined}
           />
           {errors.firstName && (
-            <p id="firstName-error" className="text-xs text-red-600 font-base">
+            <p id="firstName-error" className="text-xs text-red-700 font-base font-bold mt-1">
               {errors.firstName}
             </p>
           )}
@@ -123,7 +123,7 @@ export default function RegisterStep1({
 
         {/* Last Name */}
         <div className="space-y-2">
-          <Label htmlFor="lastName" className="font-heading text-foreground">
+          <Label htmlFor="lastName" className="font-heading text-[var(--text)]">
             Last Name *
           </Label>
           <Input
@@ -133,14 +133,14 @@ export default function RegisterStep1({
             value={formData.lastName}
             onChange={(e) => updateField('lastName', e.target.value)}
             disabled={disabled}
-            className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
-              errors.lastName ? 'border-red-500 focus:ring-red-500' : 'border-border focus:ring-main'
+            className={`border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base focus:outline-none focus:ring-2 ${
+              errors.lastName ? 'border-red-500 focus:ring-red-500' : 'border-[var(--border)] focus:ring-[var(--main)]'
             }`}
             aria-label="Last name"
             aria-describedby={errors.lastName ? 'lastName-error' : undefined}
           />
           {errors.lastName && (
-            <p id="lastName-error" className="text-xs text-red-600 font-base">
+            <p id="lastName-error" className="text-xs text-red-700 font-base font-bold mt-1">
               {errors.lastName}
             </p>
           )}
@@ -149,7 +149,7 @@ export default function RegisterStep1({
 
       {/* Email */}
       <div className="space-y-2">
-        <Label htmlFor="email" className="font-heading text-foreground">
+        <Label htmlFor="email" className="font-heading text-[var(--text)]">
           Email Address *
         </Label>
         <Input
@@ -159,14 +159,14 @@ export default function RegisterStep1({
           value={formData.email}
           onChange={(e) => updateField('email', e.target.value)}
           disabled={disabled}
-          className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
-            errors.email ? 'border-red-500 focus:ring-red-500' : 'border-border focus:ring-main'
+          className={`border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base focus:outline-none focus:ring-2 ${
+            errors.email ? 'border-red-500 focus:ring-red-500' : 'border-[var(--border)] focus:ring-[var(--main)]'
           }`}
           aria-label="Email address"
           aria-describedby={errors.email ? 'email-error' : undefined}
         />
         {errors.email && (
-          <p id="email-error" className="text-xs text-red-600 font-base">
+          <p id="email-error" className="text-xs text-red-700 font-base font-bold mt-1">
             {errors.email}
           </p>
         )}
@@ -174,8 +174,8 @@ export default function RegisterStep1({
 
       {/* Password */}
       <div className="space-y-2">
-        <Label htmlFor="password" className="font-heading text-foreground">
-          Password * <span className="text-xs text-foreground/60">(min. 6 chars)</span>
+        <Label htmlFor="password" className="font-heading text-[var(--text)]">
+          Password * <span className="text-xs text-[var(--text)]/60">(min. 8 chars, uppercase, lowercase, number)</span>
         </Label>
         <Input
           id="password"
@@ -184,14 +184,14 @@ export default function RegisterStep1({
           value={formData.password}
           onChange={(e) => updateField('password', e.target.value)}
           disabled={disabled}
-          className={`border-2 rounded-base bg-background px-3 py-2 font-base focus:outline-none focus:ring-2 ${
-            errors.password ? 'border-red-500 focus:ring-red-500' : 'border-border focus:ring-main'
+          className={`border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base focus:outline-none focus:ring-2 ${
+            errors.password ? 'border-red-500 focus:ring-red-500' : 'border-[var(--border)] focus:ring-[var(--main)]'
           }`}
           aria-label="Password"
           aria-describedby={errors.password ? 'password-error' : undefined}
         />
         {errors.password && (
-          <p id="password-error" className="text-xs text-red-600 font-base">
+          <p id="password-error" className="text-xs text-red-700 font-base font-bold mt-1">
             {errors.password}
           </p>
         )}
@@ -199,7 +199,7 @@ export default function RegisterStep1({
 
       {/* Date of Birth */}
       <div className="space-y-2">
-        <Label htmlFor="dateOfBirth" className="font-heading text-foreground">
+        <Label htmlFor="dateOfBirth" className="font-heading text-[var(--text)]">
           Date of Birth *
         </Label>
         <Popover>
@@ -207,10 +207,10 @@ export default function RegisterStep1({
             <Button
               variant="noShadow"
               disabled={disabled}
-              className={`w-full justify-start text-left font-base border-2 rounded-base bg-background px-3 py-2 ${
+              className={`w-full justify-start text-left font-base border-2 rounded-base bg-[var(--background)] px-3 py-2 text-[var(--text)] ${
                 errors.dateOfBirth
                   ? 'border-red-500 focus:ring-red-500'
-                  : 'border-border focus:ring-main'
+                  : 'border-[var(--border)] focus:ring-[var(--main)]'
               }`}
               aria-label="Date of birth"
               aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
@@ -233,7 +233,7 @@ export default function RegisterStep1({
           </PopoverContent>
         </Popover>
         {errors.dateOfBirth && (
-          <p id="dateOfBirth-error" className="text-xs text-red-600 font-base">
+          <p id="dateOfBirth-error" className="text-xs text-red-700 font-base font-bold mt-1">
             {errors.dateOfBirth}
           </p>
         )}

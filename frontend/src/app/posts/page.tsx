@@ -292,7 +292,7 @@ export default function PostsPage() {
             You need to be logged in to view and create posts.
           </p>
           <a
-            href="/login"
+            href="/"
             className="inline-block px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
           >
             Go to Login
