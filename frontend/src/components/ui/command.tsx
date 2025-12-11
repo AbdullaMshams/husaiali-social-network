@@ -23,7 +23,7 @@ function Command({
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-[0px] border-2 border-border bg-[var(--foreground)] font-base text-[var(--text)]",
+        "flex h-full w-full flex-col overflow-hidden rounded-base border-2 border-border bg-transparent font-base text-[var(--text)]",
         className,
       )}
       {...props}

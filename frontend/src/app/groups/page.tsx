@@ -230,7 +230,7 @@ const currentUserId = user?.id;
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[200px] p-0">
-                <Command>
+                <Command className="border-0">
                   <CommandList>
                     <CommandGroup>
                       {filters.map((filter) => (

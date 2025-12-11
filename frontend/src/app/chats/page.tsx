@@ -134,8 +134,9 @@ export default function ChatsPage() {
       setIsConnected(false);
     };
 
-    websocket.onerror = (error) => {
-      console.error('WebSocket error:', error);
+    websocket.onerror = () => {
+      console.log('⚠️ WebSocket connection error (this is normal during initial connection)');
+      // WebSocket errors are typically network-related and handled by onclose
     };
 
     setWs(websocket);
@@ -320,17 +321,26 @@ export default function ChatsPage() {
         type: 'join_room',
         room: roomName,
       };
-      console.log('📜 Requesting history for room:', roomName);
-      ws.send(JSON.stringify(joinMessage));
 
-      // Clear messages, they will be loaded from WebSocket history
-      setMessages([]);
-      setLoadingMessages(true);
+      // Check WebSocket readyState before sending
+      if (ws.readyState === WebSocket.OPEN) {
+        console.log('📜 Requesting history for room:', roomName);
+        ws.send(JSON.stringify(joinMessage));
 
-      // Set a timeout to stop loading if no history comes
-      setTimeout(() => {
-        setLoadingMessages(false);
-      }, 2000);
+        // Clear messages, they will be loaded from WebSocket history
+        setMessages([]);
+        setLoadingMessages(true);
+
+        // Set a timeout to stop loading if no history comes
+        setTimeout(() => {
+          setLoadingMessages(false);
+        }, 2000);
+      } else {
+        console.log('⏳ WebSocket not ready, waiting for connection...');
+        // Set loading state, messages will be loaded when connection is established
+        setMessages([]);
+        setLoadingMessages(true);
+      }
     } else {
       currentRoomRef.current = null;
       setMessages([]);
