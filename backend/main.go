@@ -42,9 +42,9 @@ func main() {
 	}
 
 	// Create test users for development
-	if err := db.SeedTestUsers(); err != nil {
-		log.Printf("Warning: Failed to seed test users: %v", err)
-	}
+	// if err := db.SeedTestUsers(); err != nil {
+	// 	log.Printf("Warning: Failed to seed test users: %v", err)
+	// }
 
 	authHandler := &controllers.AuthHandler{DB: dbConn}
 
@@ -52,6 +52,7 @@ func main() {
 
 	// Routes - Simple MVC structure
 	router.HandleFunc("/api/register", authHandler.RegisterHandler)
+	router.HandleFunc("/api/users/check-email", controllers.CheckEmailHandler(dbConn))
 	router.HandleFunc("/api/users/check-nickname", controllers.CheckNicknameHandler(dbConn))
 	router.HandleFunc("/api/login", authHandler.LoginHandler)
 	router.HandleFunc("/api/logout", authHandler.LogoutHandler)
@@ -136,6 +137,15 @@ func main() {
 		default:
 			log.Printf("User route not matched: %s", r.URL.Path)
 			http.NotFound(w, r)
+		}
+	})
+
+	// Also handle /api/users (without trailing slash) for GET requests
+	router.HandleFunc("/api/users", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			authHandler.HandleGetUsers(w, r)
+		} else {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
 

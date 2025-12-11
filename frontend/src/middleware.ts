@@ -4,18 +4,16 @@ import type { NextRequest } from 'next/server';
 // List of valid routes in the application
 const validRoutes = [
   '/',
-  '/posts',
   '/profile',
   '/chats',
   '/groups',
   '/chat',
-  '/dev',
-  '/test-follow',
 ];
 
 // Routes that use dynamic segments (we'll check these separately)
 const dynamicRoutePatterns = [
   /^\/profile\/\d+$/, // /profile/[id]
+  /^\/posts\/\d+$/,   // /posts/[id]
 ];
 
 /**
@@ -62,13 +60,21 @@ function findClosestValidRoute(pathname: string): string {
   // Check if it looks like a profile route
   const profileMatch = pathname.match(/^\/profile\/(.+)$/);
   if (profileMatch) {
-    // If it's a valid number, allow it (will be checked by the page component)
     const id = profileMatch[1];
     if (/^\d+$/.test(id)) {
       return pathname; // Valid profile route
     }
-    // Invalid profile ID, redirect to /profile
     return '/profile';
+  }
+
+  // Check if it looks like a post detail route
+  const postMatch = pathname.match(/^\/posts\/(.+)$/);
+  if (postMatch) {
+    const id = postMatch[1];
+    if (/^\d+$/.test(id)) {
+      return pathname; // Valid post route
+    }
+    return '/';
   }
 
   // Default to home

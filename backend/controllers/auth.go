@@ -190,6 +190,47 @@ func (h *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func CheckEmailHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// 1. Only allow GET or POST
+		if r.Method != http.MethodGet && r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		var email string
+		if r.Method == http.MethodGet {
+			// GET /api/users/check-email?email=user@example.com
+			email = strings.TrimSpace(r.URL.Query().Get("email"))
+		} else {
+			// POST body: { "email": "user@example.com" }
+			var body struct {
+				Email string `json:"email"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(w, "Invalid request body", http.StatusBadRequest)
+				return
+			}
+			email = strings.TrimSpace(body.Email)
+		}
+
+		if email == "" {
+			http.Error(w, "Email required", http.StatusBadRequest)
+			return
+		}
+
+		available, err := models.IsEmailAvailable(db, email)
+		if err != nil {
+			log.Printf("Error checking email availability: %v", err)
+			http.Error(w, "Failed to check email availability", http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"available": available})
+	}
+}
+
 func CheckNicknameHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// 1. Only allow GET or POST
@@ -248,7 +289,7 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. Retrieve User from Model
+
 	user, err := models.GetUserByEmail(h.DB, input.Email)
 	if err == sql.ErrNoRows {
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
@@ -259,13 +300,13 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 3. Verify Password
+
 	if !user.CheckPassword(input.Password) {
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
-	// 4. Create Session in Database
+
 	userSession, err := models.CreateSession(h.DB, user.ID)
 	if err != nil {
 		log.Printf("Error creating session: %v", err)
@@ -273,10 +314,10 @@ func (h *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 5. Set Session Cookie (using Phase 2 package)
+
 	session.SetCookie(w, userSession.UUID, userSession.Expiry)
 
-	// 6. Success Response
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"message": "Login successful"})
 }

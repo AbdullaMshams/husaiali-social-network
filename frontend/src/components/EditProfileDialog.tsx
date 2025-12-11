@@ -79,8 +79,59 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Failed to update profile');
+        let errorMessage = 'Failed to update profile. Please try again.';
+        
+        try {
+          const errorData = await res.json();
+          errorMessage = errorData.message || errorMessage;
+        } catch {
+          // If JSON parsing fails, try to get text response
+          try {
+            const errorText = await res.text();
+            if (errorText) {
+              errorMessage = errorText;
+            }
+          } catch {
+            // Use status-based messages
+            switch (res.status) {
+              case 400:
+                errorMessage = 'Invalid information provided. Please check your input and try again.';
+                break;
+              case 401:
+                errorMessage = 'Your current password is incorrect. Please check and try again.';
+                break;
+              case 409:
+                errorMessage = 'This nickname is already taken. Please choose a different one.';
+                break;
+              case 500:
+                errorMessage = 'Server error occurred. Please try again later.';
+                break;
+              default:
+                errorMessage = 'Failed to update profile. Please try again.';
+            }
+          }
+        }
+        
+        // Make error messages more user-friendly
+        if (errorMessage.includes('Current password is required')) {
+          errorMessage = 'Please enter your current password to change your password.';
+        } else if (errorMessage.includes('Invalid current password')) {
+          errorMessage = 'The current password you entered is incorrect. Please try again.';
+        } else if (errorMessage.includes('Nickname is already taken')) {
+          errorMessage = 'This nickname is already taken by another user. Please choose a different nickname.';
+        } else if (errorMessage.includes('Failed to check nickname availability')) {
+          errorMessage = 'Unable to verify nickname availability. Please try again.';
+        } else if (errorMessage.includes('Failed to update password')) {
+          errorMessage = 'Unable to update your password. Please try again.';
+        } else if (errorMessage.includes('Failed to update profile')) {
+          errorMessage = 'Unable to save your changes. Please try again.';
+        } else if (errorMessage.includes('Invalid request body')) {
+          errorMessage = 'The information you provided is invalid. Please check all fields and try again.';
+        } else if (errorMessage.includes('Unauthorized')) {
+          errorMessage = 'You are not authorized to make this change. Please log in again.';
+        }
+        
+        throw new Error(errorMessage);
       }
 
       onUpdate();
@@ -104,8 +155,8 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-100 border-2 border-red-500 rounded-base">
-              <p className="text-sm font-base text-red-700">{error}</p>
+            <div className="p-4 bg-red-50 border-4 border-red-600 rounded-base shadow-[4px_4px_0px_0px_rgba(220,38,38,0.3)]">
+              <p className="text-sm font-base text-red-800 font-bold">{error}</p>
             </div>
           )}
 

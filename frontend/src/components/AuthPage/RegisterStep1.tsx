@@ -1,17 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { format } from 'date-fns';
-import { Calendar as CalendarIcon } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 
 interface RegisterStep1Props {
   formData: any;
@@ -26,69 +17,78 @@ export default function RegisterStep1({
   updateField,
   disabled,
 }: RegisterStep1Props) {
-  // Use ref to track if update is from user interaction to prevent infinite loops
-  const isUserUpdate = useRef(false);
-  const lastFormDataValue = useRef<string>(formData.dateOfBirth || '');
-
-  // Date state for the date picker
-  const [date, setDate] = useState<Date | undefined>(() => {
+  // Parse existing dateOfBirth if available
+  const getDateParts = () => {
     if (formData.dateOfBirth) {
-      const parsedDate = new Date(formData.dateOfBirth);
-      return !isNaN(parsedDate.getTime()) ? parsedDate : undefined;
+      const date = new Date(formData.dateOfBirth);
+      if (!isNaN(date.getTime())) {
+        return {
+          day: date.getDate().toString(),
+          month: (date.getMonth() + 1).toString(), // JavaScript months are 0-indexed
+          year: date.getFullYear().toString(),
+        };
+      }
     }
-    return undefined;
-  });
+    return { day: '', month: '', year: '' };
+  };
 
-  // Update formData when date changes (user selects a date)
+  const initialDateParts = getDateParts();
+  const [day, setDay] = useState<string>(initialDateParts.day);
+  const [month, setMonth] = useState<string>(initialDateParts.month);
+  const [year, setYear] = useState<string>(initialDateParts.year);
+
+  // Sync state when formData.dateOfBirth changes externally
   useEffect(() => {
-    if (isUserUpdate.current && date) {
-      // Format date as YYYY-MM-DD for backend
-      const formattedDate = format(date, 'yyyy-MM-dd');
-      if (formattedDate !== lastFormDataValue.current) {
-        updateField('dateOfBirth', formattedDate);
-        lastFormDataValue.current = formattedDate;
-      }
-      isUserUpdate.current = false;
-    } else if (isUserUpdate.current && !date) {
-      // User cleared the date
-      if (lastFormDataValue.current !== '') {
-        updateField('dateOfBirth', '');
-        lastFormDataValue.current = '';
-      }
-      isUserUpdate.current = false;
+    const parts = getDateParts();
+    if (parts.day !== day || parts.month !== month || parts.year !== year) {
+      setDay(parts.day);
+      setMonth(parts.month);
+      setYear(parts.year);
     }
-  }, [date, updateField]);
-
-  // Sync date state when formData.dateOfBirth changes externally (only if not from user update)
-  useEffect(() => {
-    // Skip if this is a user-initiated update
-    if (isUserUpdate.current) {
-      return;
-    }
-
-    // Only update if formData actually changed
-    if (formData.dateOfBirth !== lastFormDataValue.current) {
-      if (formData.dateOfBirth) {
-        const parsedDate = new Date(formData.dateOfBirth);
-        if (!isNaN(parsedDate.getTime())) {
-          const formattedDate = format(parsedDate, 'yyyy-MM-dd');
-          if (formattedDate === formData.dateOfBirth) {
-            setDate(parsedDate);
-            lastFormDataValue.current = formData.dateOfBirth;
-          }
-        }
-      } else {
-        setDate(undefined);
-        lastFormDataValue.current = '';
-      }
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.dateOfBirth]);
 
-  // Handler for date selection
-  const handleDateSelect = (selectedDate: Date | undefined) => {
-    isUserUpdate.current = true;
-    setDate(selectedDate);
-  };
+  // Update formData when any date part changes
+  useEffect(() => {
+    if (day && month && year) {
+      const dayNum = parseInt(day);
+      const monthNum = parseInt(month);
+      const yearNum = parseInt(year);
+      
+      // Validate date
+      const date = new Date(yearNum, monthNum - 1, dayNum);
+      if (
+        date.getFullYear() === yearNum &&
+        date.getMonth() === monthNum - 1 &&
+        date.getDate() === dayNum
+      ) {
+        // Format as YYYY-MM-DD
+        const formattedDate = `${yearNum}-${monthNum.toString().padStart(2, '0')}-${dayNum.toString().padStart(2, '0')}`;
+        updateField('dateOfBirth', formattedDate);
+      }
+    } else {
+      updateField('dateOfBirth', '');
+    }
+  }, [day, month, year, updateField]);
+
+  // Generate arrays for dropdowns
+  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  const months = [
+    { value: 1, label: 'January' },
+    { value: 2, label: 'February' },
+    { value: 3, label: 'March' },
+    { value: 4, label: 'April' },
+    { value: 5, label: 'May' },
+    { value: 6, label: 'June' },
+    { value: 7, label: 'July' },
+    { value: 8, label: 'August' },
+    { value: 9, label: 'September' },
+    { value: 10, label: 'October' },
+    { value: 11, label: 'November' },
+    { value: 12, label: 'December' },
+  ];
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 120 }, (_, i) => currentYear - i); // Last 120 years
 
   return (
     <div className="space-y-5">
@@ -104,7 +104,7 @@ export default function RegisterStep1({
           <Input
             id="firstName"
             type="text"
-            placeholder="John"
+            placeholder="Ahmed"
             value={formData.firstName}
             onChange={(e) => updateField('firstName', e.target.value)}
             disabled={disabled}
@@ -129,7 +129,7 @@ export default function RegisterStep1({
           <Input
             id="lastName"
             type="text"
-            placeholder="Doe"
+            placeholder="Jallad"
             value={formData.lastName}
             onChange={(e) => updateField('lastName', e.target.value)}
             disabled={disabled}
@@ -197,41 +197,78 @@ export default function RegisterStep1({
         )}
       </div>
 
-      {/* Date of Birth */}
+      {/* Date of Birth - 3 Dropdowns */}
       <div className="space-y-2">
-        <Label htmlFor="dateOfBirth" className="font-heading text-[var(--text)]">
+        <Label className="font-heading text-[var(--text)]">
           Date of Birth *
         </Label>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="noShadow"
+        <div className="grid grid-cols-3 gap-3">
+          {/* Day Dropdown */}
+          <div className="space-y-1">
+            <select
+              id="day"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
               disabled={disabled}
-              className={`w-full justify-start text-left font-base border-2 rounded-base bg-[var(--background)] px-3 py-2 text-[var(--text)] ${
+              className={`w-full border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base text-[var(--text)] focus:outline-none focus:ring-2 ${
                 errors.dateOfBirth
                   ? 'border-red-500 focus:ring-red-500'
                   : 'border-[var(--border)] focus:ring-[var(--main)]'
               }`}
-              aria-label="Date of birth"
-              aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
             >
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              {date ? format(date, 'PPP') : <span>Pick a date</span>}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto border-0! p-0">
-            <Calendar
-              mode="single"
-              selected={date}
-              onSelect={handleDateSelect}
-              initialFocus
+              <option value="">Day</option>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Month Dropdown */}
+          <div className="space-y-1">
+            <select
+              id="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
               disabled={disabled}
-              captionLayout="dropdown"
-              fromYear={1900}
-              toYear={new Date().getFullYear()}
-            />
-          </PopoverContent>
-        </Popover>
+              className={`w-full border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base text-[var(--text)] focus:outline-none focus:ring-2 ${
+                errors.dateOfBirth
+                  ? 'border-red-500 focus:ring-red-500'
+                  : 'border-[var(--border)] focus:ring-[var(--main)]'
+              }`}
+            >
+              <option value="">Month</option>
+              {months.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Year Dropdown */}
+          <div className="space-y-1">
+            <select
+              id="year"
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              disabled={disabled}
+              className={`w-full border-2 rounded-base bg-[var(--background)] px-3 py-2 font-base text-[var(--text)] focus:outline-none focus:ring-2 ${
+                errors.dateOfBirth
+                  ? 'border-red-500 focus:ring-red-500'
+                  : 'border-[var(--border)] focus:ring-[var(--main)]'
+              }`}
+            >
+              <option value="">Year</option>
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         {errors.dateOfBirth && (
           <p id="dateOfBirth-error" className="text-xs text-red-700 font-base font-bold mt-1">
             {errors.dateOfBirth}

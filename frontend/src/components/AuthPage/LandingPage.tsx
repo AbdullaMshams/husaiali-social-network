@@ -19,10 +19,10 @@ export default function LandingPage() {
       {/* Two Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 min-h-screen">
         {/* Left Side - Content & Form */}
-        <div className="relative z-10 flex flex-col justify-center p-8 md:p-12 lg:p-16">
+        <div className="relative z-10 flex flex-col justify-center items-center p-8 md:p-12 lg:p-16">
           {!showAuth ? (
             /* Landing Content */
-            <div className="space-y-8 max-w-lg">
+            <div className="space-y-8 max-w-lg text-center">
               {/* Title and Description */}
               <div className="space-y-6">
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-heading text-[var(--text)] leading-tight">
@@ -53,7 +53,7 @@ export default function LandingPage() {
         <div className="relative hidden lg:block">
           {/* Squares Background */}
           <div className="absolute inset-0 w-full h-full">
-            <Squares direction="diagonal" speed={0.5} squareSize={50} />
+            <Squares direction="diagonal" speed={0.2} squareSize={50} />
           </div>
           
           {/* PNG Image with Transparent Background */}
@@ -61,19 +61,19 @@ export default function LandingPage() {
             <div className="relative w-full max-w-md aspect-square">
               {/* Placeholder for the uploaded PNG - replace with actual image path */}
               <img
-                src="/landing-illustration.png"
+                src="/images/Hand-holding-phone.png"
                 alt="Social Chat Illustration"
                 className="w-full h-full object-contain"
                 onError={(e) => {
                   // Fallback if image doesn't exist - show a placeholder
                   const target = e.target as HTMLImageElement;
                   target.style.display = 'none';
-                  if (!target.nextElementSibling) {
-                    const placeholder = document.createElement('div');
-                    placeholder.className = 'w-full h-full bg-[var(--main)]/20 border-4 border-[var(--border)] rounded-base flex items-center justify-center';
-                    placeholder.innerHTML = '<p class="text-[var(--text)]/50 font-base">Illustration Image</p>';
-                    target.parentElement?.appendChild(placeholder);
-                  }
+                  // if (!target.nextElementSibling) {
+                  //   const placeholder = document.createElement('div');
+                  //   placeholder.className = 'w-full h-full bg-[var(--main)]/20 border-4 border-[var(--border)] rounded-base flex items-center justify-center';
+                  //   // placeholder.innerHTML = '<p class="text-[var(--text)]/50 font-base">Illustration Image</p>';
+                  //   target.parentElement?.appendChild(placeholder);
+                  // }
                 }}
               />
             </div>

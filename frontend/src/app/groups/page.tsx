@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { ChevronsUpDown, Check, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import AppSidebar from '@/components/AppSidebar';
 
 export default function GroupsPage() {
   // Load current user from localStorage (read-only)
@@ -206,8 +208,11 @@ const currentUserId = user?.id;
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-background p-8">
-      <div className="max-w-7xl mx-auto">
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="min-h-screen bg-background p-8">
+            <div className="max-w-7xl mx-auto">
         {/* Header Section */}
         <div className="flex justify-between items-center mb-8">
           <div>
@@ -579,8 +584,10 @@ const currentUserId = user?.id;
           )}
         </div>
 
-      </div>
-    </div>
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     </ProtectedRoute>
   );
 }

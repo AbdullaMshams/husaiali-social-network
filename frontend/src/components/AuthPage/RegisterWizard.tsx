@@ -137,8 +137,83 @@ export default function RegisterWizard({ isLoading, onSubmit, onSwitchToLogin }:
       return;
     }
 
-    // Backend validation will happen on final submit
-    // For now, just proceed to next step if local validation passes
+    // Backend validation for step 1 (email check)
+    if (step === 1) {
+      try {
+        const res = await fetch(
+          `http://localhost:8082/api/users/check-email?email=${encodeURIComponent(formData.email)}`,
+          { method: 'GET', credentials: 'include' }
+        );
+        
+        if (res.ok) {
+          const data = await res.json();
+          if (!data.available) {
+            setErrors({ email: 'This email is already registered. Please use a different email or log in.' });
+            const emailElement = document.getElementById('email');
+            if (emailElement) {
+              emailElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              emailElement.focus();
+            }
+            return;
+          }
+        } else {
+          // If check fails, still allow proceeding (backend will catch it on final submit)
+          console.error('Email check failed:', res.status);
+        }
+      } catch (err) {
+        console.error('Error checking email:', err);
+        // If check fails, still allow proceeding (backend will catch it on final submit)
+      }
+    }
+
+    // Backend validation for step 2 (nickname check if provided)
+    if (step === 2 && formData.nickname && formData.nickname.trim().length > 0) {
+      // Wait for nickname status to be determined
+      if (nicknameStatus === 'checking') {
+        setErrors({ nickname: 'Please wait while we check availability' });
+        return;
+      }
+      
+      if (nicknameStatus === 'taken') {
+        setErrors({ nickname: 'This nickname is already taken. Please choose another one' });
+        const nicknameElement = document.getElementById('nickname');
+        if (nicknameElement) {
+          nicknameElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          nicknameElement.focus();
+        }
+        return;
+      }
+
+      // If nickname is provided but status is null, check it now
+      if (nicknameStatus === null) {
+        try {
+          setNicknameStatus('checking');
+          const res = await fetch(
+            `http://localhost:8082/api/users/check-nickname?nickname=${encodeURIComponent(formData.nickname.trim())}`,
+            { method: 'GET', credentials: 'include' }
+          );
+          
+          if (res.ok) {
+            const data = await res.json();
+            if (!data.available) {
+              setNicknameStatus('taken');
+              setErrors({ nickname: 'This nickname is already taken. Please choose another one' });
+              const nicknameElement = document.getElementById('nickname');
+              if (nicknameElement) {
+                nicknameElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                nicknameElement.focus();
+              }
+              return;
+            } else {
+              setNicknameStatus('available');
+            }
+          }
+        } catch (err) {
+          console.error('Error checking nickname:', err);
+          setNicknameStatus(null);
+        }
+      }
+    }
 
     // If validation passes, move to next step
     setStep((prev) => Math.min(3, prev + 1));
