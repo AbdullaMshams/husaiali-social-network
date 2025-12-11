@@ -21,6 +21,7 @@ type Post struct {
 	LikesCount     int    `json:"likes_count"`
 	DislikesCount  int    `json:"dislikes_count"`
 	ViewerReaction string `json:"viewer_reaction,omitempty"`
+	CommentsCount  int    `json:"comments_count"`
 }
 
 // Comment represents a comment on a post
@@ -156,18 +157,47 @@ func GetPostByID(postID int, viewerID int) (*Post, error) {
 	var p Post
 	var content sql.NullString
 	var imagePath sql.NullString
+	var viewerReaction sql.NullString
 
-	// Fetch author and post first
+	// Fetch post plus reaction aggregates for this post
 	err := db.DB.QueryRow(`
-        SELECT id, user_id, content, image_path, visibility, created_at
-        FROM posts WHERE id = ?
-    `, postID).Scan(&p.ID, &p.UserID, &content, &imagePath, &p.Visibility, &p.CreatedAt)
+		SELECT
+		  p.id,
+		  p.user_id,
+		  p.content,
+		  p.image_path,
+		  p.visibility,
+		  p.created_at,
+		  COALESCE(SUM(CASE WHEN pr.reaction = 'like' THEN 1 ELSE 0 END), 0) AS likes_count,
+		  COALESCE(SUM(CASE WHEN pr.reaction = 'dislike' THEN 1 ELSE 0 END), 0) AS dislikes_count,
+		  COALESCE(
+		    MAX(CASE WHEN pr.user_id = ? THEN pr.reaction ELSE NULL END),
+		    ''
+		  ) AS viewer_reaction
+		FROM posts p
+		LEFT JOIN post_reactions pr ON pr.post_id = p.id
+		WHERE p.id = ?
+		GROUP BY p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
+	`, viewerID, postID).Scan(
+		&p.ID,
+		&p.UserID,
+		&content,
+		&imagePath,
+		&p.Visibility,
+		&p.CreatedAt,
+		&p.LikesCount,
+		&p.DislikesCount,
+		&viewerReaction,
+	)
 	if err != nil {
 		return nil, err
 	}
 	p.Content = content.String
 	if imagePath.Valid {
 		p.ImagePath = imagePath.String
+	}
+	if viewerReaction.Valid {
+		p.ViewerReaction = viewerReaction.String
 	}
 
 	// Visibility check: author always sees; public always visible; followers/private have extra rules
@@ -235,18 +265,24 @@ func ListFeed(viewerID, limit, offset int) ([]Post, error) {
 		  COALESCE(
 		    MAX(CASE WHEN pr.user_id = ? THEN pr.reaction ELSE NULL END),
 		    ''
-		  ) AS viewer_reaction
+		  ) AS viewer_reaction,
+		  COALESCE(c.comment_count, 0) AS comments_count
 		FROM posts p
 		LEFT JOIN follows f
 		  ON f.follower_id = ? AND f.followee_id = p.user_id AND f.status = 'accepted'
 		LEFT JOIN post_allowed_followers paf
 		  ON paf.post_id = p.id AND paf.user_id = ?
 		LEFT JOIN post_reactions pr ON pr.post_id = p.id
+		LEFT JOIN (
+			SELECT post_id, COUNT(*) AS comment_count
+			FROM comments
+			GROUP BY post_id
+		) c ON c.post_id = p.id
 		WHERE p.visibility = 'public'
 		   OR p.user_id = ?
 		   OR (p.visibility = 'followers' AND f.id IS NOT NULL)
 		   OR (p.visibility = 'private' AND paf.user_id IS NOT NULL)
-		GROUP BY p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at
+		GROUP BY p.id, p.user_id, p.content, p.image_path, p.visibility, p.created_at, c.comment_count
 		ORDER BY p.created_at DESC
 		LIMIT ? OFFSET ?
 	`, viewerID, viewerID, viewerID, viewerID, limit, offset)
@@ -261,7 +297,8 @@ func ListFeed(viewerID, limit, offset int) ([]Post, error) {
 		var content sql.NullString
 		var imagePath sql.NullString
 		var viewerReaction sql.NullString
-		if err := rows.Scan(&p.ID, &p.UserID, &content, &imagePath, &p.Visibility, &p.CreatedAt, &p.LikesCount, &p.DislikesCount, &viewerReaction); err != nil {
+		var commentsCount int
+		if err := rows.Scan(&p.ID, &p.UserID, &content, &imagePath, &p.Visibility, &p.CreatedAt, &p.LikesCount, &p.DislikesCount, &viewerReaction, &commentsCount); err != nil {
 			return nil, err
 		}
 		p.Content = content.String
@@ -271,6 +308,7 @@ func ListFeed(viewerID, limit, offset int) ([]Post, error) {
 		if viewerReaction.Valid {
 			p.ViewerReaction = viewerReaction.String
 		}
+		p.CommentsCount = commentsCount
 		posts = append(posts, p)
 	}
 	return posts, nil
