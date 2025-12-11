@@ -5,6 +5,7 @@ export interface ChatGroup {
   id: number;
   title: string;
   cover_image: string;
+  logo_image: string;
   last_message: string;
   last_message_time: string;
   last_sender_id: number;

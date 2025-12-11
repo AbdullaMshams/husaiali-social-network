@@ -544,11 +544,11 @@ const currentUserId = user?.id;
                             return (
                               <>
                                 <p className="text-sm font-base text-[var(--background)] text-center">
-                                  You are already a part of our community Horaay!
+                                  You are already a part of our community, Horaay!
                                 </p>
                                 <Button asChild size="sm" className="w-full">
                                   <a href={`/chats?group_id=${selectedGroup.group.id}`}>
-                                    💬 {isGroupOwner ? 'Open Chat' : 'Go to Chat'}
+                                    {isGroupOwner ? 'Open Chat' : 'Go to Chat'}
                                   </a>
                                 </Button>
                               </>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTheme } from '@/contexts/ThemeContext';
+import { Moon, Sun } from 'lucide-react';
 import ThemeSwitcher from './ThemeSwitcher';
 
 export default function ThemeToggleButton() {
@@ -13,10 +14,10 @@ export default function ThemeToggleButton() {
       {/* Floating Theme Button */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all flex items-center justify-center text-2xl"
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all flex items-center justify-center"
         title="Theme Settings"
       >
-        {isDark ? '🌙' : '☀️'}
+        {isDark ? <Moon className="size-6" /> : <Sun className="size-6" />}
       </button>
 
       {/* Theme Dialog */}
@@ -28,9 +29,9 @@ export default function ThemeToggleButton() {
               <h2 className="text-2xl font-bold text-[var(--text)]">Theme Settings</h2>
               <button
                 onClick={() => setIsOpen(false)}
-                className="w-10 h-10 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all"
+                className="w-10 h-10 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all flex items-center justify-center"
               >
-                ✕
+                <span className="text-xl leading-none">✕</span>
               </button>
             </div>
 

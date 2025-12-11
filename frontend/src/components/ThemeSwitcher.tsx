@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Theme, ThemeColors } from '@/lib/themes';
+import { Moon, Sun } from 'lucide-react';
 
 export default function ThemeSwitcher() {
   const { currentTheme, setTheme, setCustomTheme, presets, isDark, toggleMode } = useTheme();
@@ -46,9 +47,19 @@ export default function ThemeSwitcher() {
           <span className="font-bold text-[var(--text)]">Mode:</span>
           <button
             onClick={toggleMode}
-            className="px-6 py-2 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all"
+            className="px-6 py-2 bg-[var(--main)] text-[var(--background)] font-bold border-4 border-[var(--border)] rounded-base shadow-[4px_4px_0px_0px_var(--shadow)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_0px_var(--shadow)] transition-all flex items-center gap-2"
           >
-            {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            {isDark ? (
+              <>
+                <Sun className="size-5" />
+                <span>Switch to Light Mode</span>
+              </>
+            ) : (
+              <>
+                <Moon className="size-5" />
+                <span>Switch to Dark Mode</span>
+              </>
+            )}
           </button>
         </div>
       </div>

@@ -237,7 +237,7 @@ export default function HomePage() {
               <h1 className="text-4xl font-heading text-[var(--text)]">Home Feed</h1>
               {currentUser && (
                 <Link href="/posts">
-                  <button className="px-6 py-3 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading hover:translate-x-1 hover:translate-y-1 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none">
+                  <button className="px-6 py-3 bg-main text-[var(--background)] border-4 border-border rounded-base font-heading hover:translate-x-boxShadowX hover:translate-y-boxShadowY transition-transform shadow-[4px_4px_0px_0px_var(--shadow)] hover:shadow-none">
                     Create Post
                   </button>
                 </Link>
@@ -404,19 +404,17 @@ export default function HomePage() {
                             className="w-full flex items-center gap-3 p-3 bg-background border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                           >
                             {/* Chat Avatar */}
-                            <div className="w-10 h-10 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
-                              {chat.chatType === 'group' && chat.cover_image ? (
+                            <div className={`w-10 h-10 rounded-base border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] ${chat.chatType === 'group' && !chat.logo_image ? 'bg-main' : chat.chatType === 'group' ? 'bg-[var(--foreground)]' : 'bg-gradient-to-br from-cyan-400 to-blue-500'} flex items-center justify-center overflow-hidden flex-shrink-0`}>
+                              {chat.chatType === 'group' && chat.logo_image ? (
                                 <img
-                                  src={`http://localhost:8082${chat.cover_image}`}
+                                  src={`http://localhost:8082${chat.logo_image}`}
                                   alt={chat.title}
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
-                                  <span className="text-white font-heading text-sm">
-                                    {chat.title.charAt(0).toUpperCase()}
-                                  </span>
-                                </div>
+                                <span className={`${chat.chatType === 'group' ? 'text-[var(--background)]' : 'text-white'} font-heading text-sm`}>
+                                  {chat.chatType === 'group' ? getGroupInitials(chat.title) : chat.title.charAt(0).toUpperCase()}
+                                </span>
                               )}
                             </div>
 
@@ -473,7 +471,7 @@ export default function HomePage() {
                                 </div>
 
                                 {/* Square Icon Overlay */}
-                                <div className="absolute top-[36px] left-3 w-10 h-10 rounded-base border-4 border-[var(--foreground)] bg-main flex items-center justify-center overflow-hidden">
+                                <div className={`absolute top-[36px] left-3 w-10 h-10 rounded-base border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] ${!group.logo_image ? 'bg-main' : 'bg-[var(--foreground)]'} flex items-center justify-center overflow-hidden`}>
                                   {group.logo_image ? (
                                     <img
                                       src={`http://localhost:8082${group.logo_image}`}

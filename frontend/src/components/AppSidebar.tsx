@@ -122,7 +122,7 @@ export default function AppSidebar() {
   return (
     <Sidebar
       collapsible="icon"
-      className="border-r-4 border-r-border bg-secondary-background"
+      className="border-r-4 border-r-border bg-[var(--foreground)]"
     >
       <SidebarContent className="flex flex-col items-center py-4">
         {/* Section 1: User Profile */}
@@ -132,13 +132,13 @@ export default function AppSidebar() {
               <SidebarMenuButton
                 onClick={handleProfileClick}
                 tooltip={isCollapsed ? "Profile" : undefined}
-                className="w-full flex-col gap-2 h-auto py-3 border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+                className="w-full flex-col gap-2 h-auto py-3 border-2 border-border bg-background hover:bg-main hover:text-[var(--background)] rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
               >
-                <Avatar className="w-12 h-12 border-2 border-border bg-secondary-background">
+                <Avatar className="w-12 h-12 border-2 border-border bg-[var(--foreground)]">
                   {avatarUrl ? (
                     <AvatarImage src={avatarUrl} alt={`${userFirstName} ${userLastName}`} />
                   ) : (
-                    <AvatarFallback className="bg-main text-main-foreground font-heading text-sm">
+                    <AvatarFallback className="bg-main text-[var(--background)] font-heading text-sm">
                       {userFirstName[0]}{userLastName[0]}
                     </AvatarFallback>
                   )}
@@ -146,10 +146,10 @@ export default function AppSidebar() {
                 {!isCollapsed && (
                   <>
                     <div className="text-center">
-                      <p className="font-heading text-foreground text-sm">
+                      <p className="font-heading text-[var(--text)] text-sm">
                         {userFirstName} {userLastName}
                       </p>
-                      <p className="text-xs text-foreground/70 font-base">
+                      <p className="text-xs text-[var(--text)]/70 font-base">
                         @{userNickname || "username"}
                       </p>
                     </div>
@@ -171,11 +171,11 @@ export default function AppSidebar() {
                     onClick={() => handleNavClick(item.href)}
                     isActive={isActive}
                     tooltip={isCollapsed ? item.label : undefined}
-                    className="w-full justify-start border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all data-[active=true]:bg-main data-[active=true]:text-main-foreground"
+                    className="w-full justify-start border-2 border-border bg-background text-[var(--text)] hover:bg-main hover:text-[var(--background)] rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all data-[active=true]:bg-main data-[active=true]:text-[var(--background)]"
                   >
                     <item.icon className="size-5" />
                     {!isCollapsed && (
-                      <span className="font-base text-foreground">{item.label}</span>
+                      <span className="font-base text-[var(--text)]">{item.label}</span>
                     )}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -188,7 +188,7 @@ export default function AppSidebar() {
         <SidebarGroup className="w-full px-2">
           {!isCollapsed && (
             <div className="mb-2 px-2">
-              <p className="text-xs font-heading text-foreground/70 uppercase tracking-wider">
+              <p className="text-xs font-heading text-[var(--text)]/70 uppercase tracking-wider">
                 Friends
               </p>
             </div>
@@ -197,14 +197,14 @@ export default function AppSidebar() {
             {loadingFriends ? (
               <SidebarMenuItem>
                 <div className="w-full flex items-center justify-center py-2">
-                  <p className="text-xs text-foreground/50">Loading...</p>
+                  <p className="text-xs text-[var(--text)]/50">Loading...</p>
                 </div>
               </SidebarMenuItem>
             ) : displayedFriends.length === 0 ? (
               !isCollapsed && (
                 <SidebarMenuItem>
                   <div className="w-full flex items-center justify-center py-2">
-                    <p className="text-xs text-foreground/50">No friends yet</p>
+                    <p className="text-xs text-[var(--text)]/50">No friends yet</p>
                   </div>
                 </SidebarMenuItem>
               )
@@ -219,9 +219,9 @@ export default function AppSidebar() {
                       <SidebarMenuButton
                         onClick={() => handleFriendClick(friend.id)}
                         tooltip={isCollapsed ? `${friend.firstName} ${friend.lastName}` : undefined}
-                        className="w-full justify-start gap-2 border-2 border-border bg-background hover:bg-main hover:text-main-foreground rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+                        className="w-full justify-start gap-2 border-2 border-border bg-background hover:bg-main hover:text-[var(--background)] rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
                       >
-                        <div className="w-8 h-8 rounded-full border-2 border-border bg-secondary-background overflow-hidden flex items-center justify-center flex-shrink-0">
+                        <div className="w-8 h-8 rounded-full border-2 border-border bg-[var(--foreground)] overflow-hidden flex items-center justify-center flex-shrink-0">
                           {friendAvatarUrl ? (
                             <img
                               src={friendAvatarUrl}
@@ -229,13 +229,13 @@ export default function AppSidebar() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <span className="text-xs font-heading text-foreground">
+                            <span className="text-xs font-heading text-[var(--text)]">
                               {friend.firstName[0]}{friend.lastName[0]}
                             </span>
                           )}
                         </div>
                         {!isCollapsed && (
-                          <span className="font-base text-foreground text-sm truncate">
+                          <span className="font-base text-[var(--text)] text-sm truncate">
                             {friend.firstName} {friend.lastName}
                           </span>
                         )}
@@ -247,10 +247,10 @@ export default function AppSidebar() {
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       onClick={() => setShowAllFriends(!showAllFriends)}
-                      className="w-full justify-center border-2 border-border bg-secondary-background hover:bg-background rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
+                      className="w-full justify-center border-2 border-border bg-[var(--foreground)] hover:bg-background rounded-base shadow-shadow hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none transition-all"
                     >
                       <ChevronDown
-                        className={`size-4 transition-transform ${
+                        className={`size-4 text-[var(--text)] transition-transform ${
                           showAllFriends ? "rotate-180" : ""
                         }`}
                       />
