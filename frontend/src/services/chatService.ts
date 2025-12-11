@@ -95,7 +95,19 @@ async function fetchWithAuth(url: string, options: RequestInit = {}) {
     throw new Error(text || `Request failed: ${response.status}`);
   }
 
-  return response.json();
+  // Some endpoints may return an empty body (204 or empty 200). Safely handle that.
+  const text = await response.text();
+  if (!text) {
+    // Return an empty object to callers who expect JSON
+    return {} as any;
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    // If JSON parsing fails, throw a helpful error including the raw body
+    throw new Error(`Failed to parse JSON response: ${err} - body: ${text}`);
+  }
 }
 
 // Get user's chats (groups with last messages)

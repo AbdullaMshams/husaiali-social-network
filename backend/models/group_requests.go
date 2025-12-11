@@ -2,6 +2,7 @@ package models
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 )
 
@@ -46,6 +47,43 @@ INSERT INTO group_requests (group_id, user_id, status, created_at)
 	if err != nil {
 		return fmt.Errorf("failed to create join request: %v", err)
 	}
+
+	// Also insert a persistent notification for the group owner
+	// Fetch requester info and group info
+	requester, uerr := GetUserByID(db, userID)
+	var requesterName string
+	var requesterAvatar *string
+	if uerr == nil && requester != nil {
+		requesterName = requester.FirstName + " " + requester.LastName
+		requesterAvatar = requester.AvatarPath
+	}
+	group, gerr := GetGroupByID(db, groupID)
+	var groupTitle string
+	var ownerID int
+	if gerr == nil && group != nil {
+		groupTitle = group.Title
+		ownerID = group.OwnerID
+	}
+
+	payload := map[string]interface{}{
+		"requester_id":   userID,
+		"requester_name": requesterName,
+		"group_id":       groupID,
+	}
+	if requesterAvatar != nil {
+		payload["requester_avatar"] = *requesterAvatar
+	}
+	if groupTitle != "" {
+		payload["group_name"] = groupTitle
+	}
+	if ownerID != 0 {
+		payloadBytes, _ := json.Marshal(payload)
+		if _, nerr := db.Exec(`INSERT INTO notifications (user_id, actor_id, type, payload) VALUES (?, ?, ?, ?)`, ownerID, userID, "join_request", string(payloadBytes)); nerr != nil {
+			// don't fail the join request because of notification insert
+			fmt.Printf("❌ failed to insert notification for join request: %v\n", nerr)
+		}
+	}
+
 	return nil
 }
 
