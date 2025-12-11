@@ -54,7 +54,7 @@ export default function RegisterStep1({
       const dayNum = parseInt(day);
       const monthNum = parseInt(month);
       const yearNum = parseInt(year);
-      
+
       // Validate date
       const date = new Date(yearNum, monthNum - 1, dayNum);
       if (
@@ -69,7 +69,8 @@ export default function RegisterStep1({
     } else {
       updateField('dateOfBirth', '');
     }
-  }, [day, month, year, updateField]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, month, year]);
 
   // Generate arrays for dropdowns
   const days = Array.from({ length: 31 }, (_, i) => i + 1);

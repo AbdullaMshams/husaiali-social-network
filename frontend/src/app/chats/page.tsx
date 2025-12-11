@@ -706,7 +706,7 @@ export default function ChatsPage() {
                       </p>
                     ) : (
                       filteredChats.map(chat => (
-                        <div key={chat.id} className="px-4 py-2">
+                        <div key={`${chat.chatType}-${chat.id}`} className="px-4 py-2">
                           <button
                             onClick={() => {
                               setSelectedChatId(chat.id);
@@ -823,46 +823,88 @@ export default function ChatsPage() {
 
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {/* Group posts section (only for group chats) */}
-                {selectedChat.chatType === 'group' && (
-                  <div className="space-y-3 mb-4">
-                    {loadingGroupPosts ? (
-                      <div className="flex justify-center py-4">
-                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border" />
-                      </div>
-                    ) : groupPosts.length === 0 ? null : (
-                      <div className="space-y-2">
-                        {groupPosts.map((post) => (
-                          <div key={post.id} className="p-3 bg-[var(--foreground)] border-2 border-border rounded-base">
-                            <p className="font-base text-sm text-[var(--text)] whitespace-pre-wrap">{post.content}</p>
-                            {post.image_path && (
-                              <div className="mt-2">
-                                <img
-                                  src={`http://localhost:8082${post.image_path}`}
-                                  alt="Group post"
-                                  className="max-h-64 rounded-base border-2 border-border object-contain"
-                                />
-                              </div>
-                            )}
-                            <p className="text-xs font-base text-[var(--text-secondary)] mt-1">
-                              {formatMessageTime(post.created_at)}  b7 {post.likes_count} likes
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {loadingMessages ? (
+                      {loadingMessages ? (
                   <div className="flex justify-center items-center h-full">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-border"></div>
                   </div>
-                ) : messages.length === 0 ? (
+                ) : messages.length === 0 && groupPosts.length === 0 ? (
                   <div className="flex items-center justify-center h-full">
                     <p className="text-[var(--text-secondary)] font-base text-sm">No messages yet. Start the conversation!</p>
                   </div>
                 ) : (
-                  messages.map((msg, index) => {
+                  // Combine messages and posts, sorted by timestamp
+                  [...messages.map(msg => ({ ...msg, itemType: 'message' as const })),
+                   ...(selectedChat?.chatType === 'group' ? groupPosts.map(post => ({
+                     ...post,
+                     itemType: 'post' as const,
+                     timestamp: post.created_at
+                   })) : [])
+                  ]
+                  .sort((a, b) => new Date(a.timestamp || a.created_at).getTime() - new Date(b.timestamp || b.created_at).getTime())
+                  .map((item, index) => {
+                    // Handle Post items
+                    if (item.itemType === 'post') {
+                      const post = item as any;
+                      const postAuthor = groupMembers.find(m => m.id === post.user_id);
+                      const authorInitials = postAuthor ? `${postAuthor.firstName.charAt(0)}${postAuthor.lastName.charAt(0)}` : '??';
+                      const authorName = postAuthor ? (postAuthor.nickname || `${postAuthor.firstName} ${postAuthor.lastName}`) : 'Unknown';
+                      const isCurrentUser = post.user_id === currentUser?.id;
+
+                      return (
+                        <div
+                          key={`post-${post.id}`}
+                          className={`flex gap-3 items-start ${isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}
+                        >
+                          <Avatar
+                            className="w-10 h-10 border-2 border-border flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                            onClick={() => router.push(`/profile/${post.user_id}`)}
+                          >
+                            <AvatarFallback className="bg-accent text-[var(--text)] font-heading text-base">
+                              {authorInitials}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className={`flex flex-col ${isCurrentUser ? 'items-end' : 'items-start'} max-w-[75%]`}>
+                            <div
+                              className={`p-3 rounded-base border-2 border-border ${
+                                isCurrentUser
+                                  ? 'bg-accent text-[var(--text)]'
+                                  : 'bg-accent/80 text-[var(--text)]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="font-heading text-xs text-[var(--text)]/70">
+                                  {authorName}
+                                </p>
+                                <span className="px-1.5 py-0.5 bg-main text-[var(--background)] text-[10px] font-heading rounded-sm border border-border">
+                                  POST
+                                </span>
+                              </div>
+                              <p className="font-base text-sm break-words whitespace-pre-wrap">{post.content}</p>
+                              {post.image_path && (
+                                <div className="mt-2">
+                                  <img
+                                    src={`http://localhost:8082${post.image_path}`}
+                                    alt="Post image"
+                                    className="max-h-48 rounded-base border-2 border-border object-contain"
+                                  />
+                                </div>
+                              )}
+                              <div className="flex items-center justify-between mt-2 pt-1 border-t border-border/30">
+                                <span className="text-xs text-[var(--text-secondary)]">
+                                  {formatMessageTime(post.created_at)}
+                                </span>
+                                <span className="text-xs text-[var(--text-secondary)]">
+                                  {post.likes_count} likes
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    // Handle Message items
+                    const msg = item as any;
                     // Find sender info for avatar and name
                     let senderInitials = '?';
                     let senderName = 'Unknown';

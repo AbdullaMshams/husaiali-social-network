@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import ThemeToggleButton from '@/components/ThemeToggleButton';
-import { Toaster } from 'sonner';
 import NotificationWrapper from '@/components/NotificationWrapper';
 import "./globals.css";
 
@@ -30,31 +29,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>
-        {/* Theme & Auth Providers */}
+      <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <ThemeProvider>
           <AuthProvider>
-            {children}
+            <NotificationWrapper>
+              {children}
+            </NotificationWrapper>
+            <ThemeToggleButton />
           </AuthProvider>
-          <ThemeToggleButton />
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              classNames: {
-                toast: '!border-4 !border-border !rounded-base !shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] !bg-main',
-                title: '!font-heading !text-[var(--background)]',
-                description: '!font-base !text-[var(--background)]/80',
-                success: '!bg-main !text-[var(--background)]',
-                error: '!bg-main !text-[var(--background)]',
-                info: '!bg-main !text-[var(--background)]',
-              },
-            }}
-          />
         </ThemeProvider>
-        {/* 🔑 Wrap the entire application content */}
-        <AuthProvider>
-          <NotificationWrapper>{children}</NotificationWrapper>
-        </AuthProvider>
       </body>
     </html>
   );
