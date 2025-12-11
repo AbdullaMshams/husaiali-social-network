@@ -21,6 +21,15 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 // Combined chat type for unified display
 type CombinedChat = (ChatGroup & { chatType: 'group' }) | (PrivateChat & { chatType: 'private', id: number, title: string });
 
+// Helper function to get initials from title (max 3 letters)
+const getGroupInitials = (title: string): string => {
+  return title
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase())
+    .join('')
+    .slice(0, 3);
+};
+
 export default function ChatsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -671,18 +680,24 @@ export default function ChatsPage() {
                               }
                             `}
                           >
-                            {/* Chat Avatar */}
-                            <div className="w-12 h-12 rounded-base border-2 border-border/50 overflow-hidden flex-shrink-0">
-                              {chat.chatType === 'group' && chat.cover_image ? (
+                            {/* Chat Avatar - Neobrutalism style matching groups page */}
+                            <div className="w-12 h-12 rounded-base border-[3px] border-border overflow-hidden flex-shrink-0 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                              {chat.chatType === 'group' && chat.logo_image ? (
                                 <img
-                                  src={`http://localhost:8082${chat.cover_image}`}
+                                  src={`http://localhost:8082${chat.logo_image}`}
                                   alt={chat.title}
                                   className="w-full h-full object-cover"
                                 />
+                              ) : chat.chatType === 'private' ? (
+                                <div className="w-full h-full bg-accent flex items-center justify-center">
+                                  <span className="text-[var(--text)] font-heading text-base font-bold">
+                                    {getGroupInitials(chat.title)}
+                                  </span>
+                                </div>
                               ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
-                                  <span className="text-[var(--background)] font-heading text-lg">
-                                    {chat.title.charAt(0).toUpperCase()}
+                                <div className="w-full h-full bg-main flex items-center justify-center">
+                                  <span className="text-[var(--background)] font-heading text-base font-bold">
+                                    {getGroupInitials(chat.title)}
                                   </span>
                                 </div>
                               )}
