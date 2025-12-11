@@ -6,7 +6,7 @@ export function useFollowNotifications() {
 
   useEffect(() => {
     // Connect to WebSocket
-    const ws = new WebSocket('ws://localhost:8082/backend/controllers/ws');
+    const ws = new WebSocket('ws://localhost:8082/ws');
 
     ws.onopen = () => {
       console.log('✅ WebSocket connected for notifications');
@@ -60,7 +60,7 @@ export function useFollowNotifications() {
             action: {
               label: 'View event',
               onClick: () => {
-                window.location.href = '/groups';
+                window.location.href = '/chats';
               },
             },
             duration: 7000,
