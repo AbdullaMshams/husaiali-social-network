@@ -1,4 +1,4 @@
-package controllers
+package main
 
 import (
 	"database/sql"
@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"social-network-backend/backend/controllers"
 	"social-network-backend/backend/models"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -44,17 +44,13 @@ type OutgoingMessage struct {
 }
 
 
-var (
-	Clients      = make(map[int]*websocket.Conn)
-	ClientsMutex = &sync.Mutex{}
-
-	Rooms = make(map[string]map[int]bool)
-)
+// Using shared WebSocket state from controllers package:
+// controllers.WSClients, controllers.WScontrollers.WSClientsMutex, controllers.WSRooms
 
 func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	// 0. Authenticate user BEFORE upgrading WebSocket connection
-	userID, err := GetAuthenticatedUserID(db, r)
+	userID, err := controllers.GetAuthenticatedUserID(db, r)
 	if err != nil {
 		log.Printf("WebSocket: authentication required: %v", err)
 		http.Error(w, "Authentication required", http.StatusUnauthorized)
@@ -79,15 +75,15 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 
 	// 2. Add client to map FIRST
-	ClientsMutex.Lock()
-	Clients[userID] = conn
-	ClientsMutex.Unlock()
+	controllers.WSClientsMutex.Lock()
+	controllers.WSClients[userID] = conn
+	controllers.WSClientsMutex.Unlock()
 
 	// 3. Always remove client when connection closes
 	defer func() {
-		ClientsMutex.Lock()
-		delete(Clients, userID)
-		ClientsMutex.Unlock()
+		controllers.WSClientsMutex.Lock()
+		delete(controllers.WSClients, userID)
+		controllers.WSClientsMutex.Unlock()
 	}()
 
 	//4. notify others about new user
@@ -102,16 +98,16 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	jsonData, _ := json.Marshal(newUser)
 
-	ClientsMutex.Lock()
+	controllers.WSClientsMutex.Lock()
 
-	for clientID, client := range Clients {
+	for clientID, client := range controllers.WSClients {
 		if clientID == userID { // Don't send to self
 			continue
 		}
 		_ = client.WriteMessage(websocket.TextMessage, jsonData)
 	}
 
-	ClientsMutex.Unlock()
+	controllers.WSClientsMutex.Unlock()
 
 	//5. READ LOOP
 	for {
@@ -151,23 +147,23 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			responseJSON, _ := json.Marshal(response)
 
 			// Send to specific recipient or broadcast
-			ClientsMutex.Lock()
-			if targetClient, exists := Clients[IncomingMessage.To]; exists {
+			controllers.WSClientsMutex.Lock()
+			if targetClient, exists := controllers.WSClients[IncomingMessage.To]; exists {
 				_ = targetClient.WriteMessage(websocket.TextMessage, responseJSON)
 			}
-			ClientsMutex.Unlock()
+			controllers.WSClientsMutex.Unlock()
 
 		case "typing":
 			log.Printf("⌨️ Processing typing indicator from user %d in room %s (typing: %v)", userID, IncomingMessage.Room, IncomingMessage.IsTyping)
-			ClientsMutex.Lock()
-			if members, ok := Rooms[IncomingMessage.Room]; ok {
+			controllers.WSClientsMutex.Lock()
+			if members, ok := controllers.WSRooms[IncomingMessage.Room]; ok {
 				log.Printf("🏠 Room %s has %d members for typing indicator", IncomingMessage.Room, len(members))
 				for memberID := range members {
 					if memberID == userID {
 						continue
 					}
 
-					if conn, ok := Clients[memberID]; ok {
+					if conn, ok := controllers.WSClients[memberID]; ok {
 						outgoing := OutgoingMessage{
 							Type:     "typing_indicator",
 							From:     userID,
@@ -178,28 +174,28 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 						err := conn.WriteMessage(websocket.TextMessage, responseJSON)
 						if err != nil {
 							log.Printf("❌ Failed to send typing indicator to user %d: %v", memberID, err)
-							delete(Clients, memberID)
+							delete(controllers.WSClients, memberID)
 						}
 					}
 				}
 			} else {
 				log.Printf("❌ Room %s not found for typing indicator", IncomingMessage.Room)
 			}
-			ClientsMutex.Unlock()
+			controllers.WSClientsMutex.Unlock()
 		case "join_room":
-			ClientsMutex.Lock()
-			JoinRoom(userID, IncomingMessage.Room)
-			ClientsMutex.Unlock()
+			controllers.WSClientsMutex.Lock()
+			controllers.JoinWSRoom(userID, IncomingMessage.Room)
+			controllers.WSClientsMutex.Unlock()
 
 			// Send chat history from database when joining room
-			if conn, ok := Clients[userID]; ok {
+			if conn, ok := controllers.WSClients[userID]; ok {
 				sendChatHistory(db, conn, IncomingMessage.Room, userID)
 			}
 
 		case "leave_room":
-			ClientsMutex.Lock()
-			LeaveRoom(userID, IncomingMessage.Room)
-			ClientsMutex.Unlock()
+			controllers.WSClientsMutex.Lock()
+			controllers.LeaveWSRoom(userID, IncomingMessage.Room)
+			controllers.WSClientsMutex.Unlock()
 
 		case "chat_message":
 			processMessage(db, userID, IncomingMessage)
@@ -218,24 +214,7 @@ func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 }
 
-// Joining room function
-func JoinRoom(userID int, room string) {
-	if Rooms[room] == nil {
-		Rooms[room] = make(map[int]bool)
-	}
-
-	Rooms[room][userID] = true
-}
-
-// Leaving room function
-func LeaveRoom(userID int, room string) {
-	if Rooms[room] != nil {
-		delete(Rooms[room], userID)
-		if len(Rooms[room]) == 0 {
-			delete(Rooms, room)
-		}
-	}
-}
+// JoinRoom and LeaveRoom are now in controllers.JoinWSRoom and controllers.LeaveWSRoom
 
 
 // processMessage handles saving and broadcasting messages for both group and private chats
@@ -313,15 +292,15 @@ func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
 	}
 
 	// Broadcast to room members (including sender)
-	ClientsMutex.Lock()
-	if members, ok := Rooms[msg.Room]; ok {
+	controllers.WSClientsMutex.Lock()
+	if members, ok := controllers.WSRooms[msg.Room]; ok {
 		msgBytes, _ := json.Marshal(outgoing)
 		for memberID := range members {
-			if conn, exists := Clients[memberID]; exists {
+			if conn, exists := controllers.WSClients[memberID]; exists {
 				err := conn.WriteMessage(websocket.TextMessage, msgBytes)
 				if err != nil {
 					log.Printf("❌ Failed to send message to user %d: %v", memberID, err)
-					delete(Clients, memberID)
+					delete(controllers.WSClients, memberID)
 				} else {
 					log.Printf("📤 Message sent to user %d in room %s", memberID, msg.Room)
 				}
@@ -331,7 +310,7 @@ func processMessage(db *sql.DB, senderID int, msg IncomingMessage) {
 	} else {
 		log.Printf("❌ Room %s not found for broadcasting", msg.Room)
 	}
-	ClientsMutex.Unlock()
+	controllers.WSClientsMutex.Unlock()
 
 	log.Printf("✅ Message processed: '%s' from user %d (ID: %d)", msg.Content, senderID, messageID)
 }
@@ -466,19 +445,19 @@ func HandleFollowRequestWS(db *sql.DB, followerID int, msg IncomingMessage) {
 	responseJSON, _ := json.Marshal(notifPayload)
 
 	// Send real-time notification if recipient is online
-	ClientsMutex.Lock()
-	if recipientConn, exists := Clients[followedID]; exists {
+	controllers.WSClientsMutex.Lock()
+	if recipientConn, exists := controllers.WSClients[followedID]; exists {
 		err := recipientConn.WriteMessage(websocket.TextMessage, responseJSON)
 		if err != nil {
 			log.Printf("❌ Failed to send real-time follow notification to user %d: %v", followedID, err)
-			delete(Clients, followedID)
+			delete(controllers.WSClients, followedID)
 		} else {
 			log.Printf("📤 Real-time follow request notification sent to user %d from user %d", followedID, followerID)
 		}
 	} else {
 		log.Printf("ℹ️ User %d is offline; follow request saved to database, will be delivered when online", followedID)
 	}
-	ClientsMutex.Unlock()
+	controllers.WSClientsMutex.Unlock()
 }
 
 // HandleGroupInvitationWS sends a real-time invitation notification to the invitee if they're online
@@ -527,19 +506,19 @@ func HandleGroupInvitationWS(db *sql.DB, inviterID int, msg IncomingMessage) {
 	responseJSON, _ := json.Marshal(notifPayload)
 
 	// Send real-time notification if recipient is online
-	ClientsMutex.Lock()
-	if recipientConn, exists := Clients[inviteeID]; exists {
+	controllers.WSClientsMutex.Lock()
+	if recipientConn, exists := controllers.WSClients[inviteeID]; exists {
 		err := recipientConn.WriteMessage(websocket.TextMessage, responseJSON)
 		if err != nil {
 			log.Printf("❌ Failed to send real-time group invitation to user %d: %v", inviteeID, err)
-			delete(Clients, inviteeID)
+			delete(controllers.WSClients, inviteeID)
 		} else {
 			log.Printf("📤 Real-time group invitation sent to user %d from user %d", inviteeID, inviterID)
 		}
 	} else {
 		log.Printf("ℹ️ User %d is offline; group invitation saved to database, will be delivered when online", inviteeID)
 	}
-	ClientsMutex.Unlock()
+	controllers.WSClientsMutex.Unlock()
 }
 
 // HandleJoinRequestWS sends a real-time join request notification to the group owner
@@ -591,28 +570,16 @@ func HandleJoinRequestWS(db *sql.DB, requesterID int, msg IncomingMessage) {
 	responseJSON, _ := json.Marshal(payload)
 
 	// Send real-time notification to owner if online
-	ClientsMutex.Lock()
-	if conn, exists := Clients[ownerID]; exists {
+	controllers.WSClientsMutex.Lock()
+	if conn, exists := controllers.WSClients[ownerID]; exists {
 		if err := conn.WriteMessage(websocket.TextMessage, responseJSON); err != nil {
 			log.Printf("❌ Failed to send join request notification to owner %d: %v", ownerID, err)
-			delete(Clients, ownerID)
+			delete(controllers.WSClients, ownerID)
 		} else {
 			log.Printf("📤 Real-time join request notification sent to owner %d from user %d", ownerID, requesterID)
 		}
 	} else {
 		log.Printf("ℹ️ Owner %d is offline; join request persisted in DB (owner will see later)", ownerID)
 	}
-	ClientsMutex.Unlock()
-}
-
-
-
-func SendNotification(userID int, payload []byte) {
-	ClientsMutex.Lock()
-	defer ClientsMutex.Unlock()
-
-	if conn, exists := Clients[userID]; exists {
-		jsonMsg, _ := json.Marshal(payload)
-		conn.WriteMessage(websocket.TextMessage, jsonMsg)
-	}
+	controllers.WSClientsMutex.Unlock()
 }

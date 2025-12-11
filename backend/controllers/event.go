@@ -108,17 +108,20 @@ func HandleCreateEvent(db *sql.DB) http.HandlerFunc {
 	}
 
 
-		//send ws notif to all group members
-		members, err := models.GetGroupMembers(db, groupID)
-		WSNotification := WSNotification{
-			Type:    "new_group_event",
+		//send ws notif to all group members (except the creator)
+		members, membersErr := models.GetGroupMembers(db, groupID)
+		wsNotif := WSNotification{
+			Type:      "new_group_event",
 			GroupName: gName,
-			// EventName: eName,
-			From:    inviterName,
+			From:      inviterName,
 		}
-		payload, _ := json.Marshal(WSNotification)
-		if err == nil {
+		payload, _ := json.Marshal(wsNotif)
+		if membersErr == nil {
 			for _, member := range members {
+				// Skip the event creator - they don't need notification about their own event
+				if member.ID == userID {
+					continue
+				}
 				SendNotification(member.ID, payload)
 			}
 		}

@@ -336,7 +336,7 @@ func main() {
 
 	// WebSocket route
 	router.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		controllers.HandleWS(w, r, db.DB)
+		HandleWS(w, r, db.DB)
 	})
 
 	// Event routes - handle /api/events/:id/respond and /api/events/:id/responders
