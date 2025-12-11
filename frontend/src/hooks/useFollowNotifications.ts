@@ -6,7 +6,7 @@ export function useFollowNotifications() {
 
   useEffect(() => {
     // Connect to WebSocket
-    const ws = new WebSocket('ws://localhost:8082/ws');
+    const ws = new WebSocket('ws://localhost:8082/backend/controllers/ws');
 
     ws.onopen = () => {
       console.log('✅ WebSocket connected for notifications');
@@ -49,6 +49,23 @@ export function useFollowNotifications() {
             duration: 7000,
           });
           console.log('📩 Group invitation notification received:', message);
+          return;
+        }
+
+                // Group event
+        if (message.type === 'new_group_event') {
+          const groupName = message.group_name || 'a group';
+          const inviter = message.from || 'Someone';
+          toast.info(`${inviter} created an event in ${groupName}!`, {
+            action: {
+              label: 'View event',
+              onClick: () => {
+                window.location.href = '/groups';
+              },
+            },
+            duration: 7000,
+          });
+          console.log('📩 event invitation notification received:', message);
           return;
         }
 

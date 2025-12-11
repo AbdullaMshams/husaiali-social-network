@@ -1,4 +1,4 @@
-package main
+package controllers
 
 import (
 	"database/sql"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"social-network-backend/backend/controllers"
 	"social-network-backend/backend/models"
 	"strings"
 	"sync"
@@ -55,7 +54,7 @@ var (
 func HandleWS(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	// 0. Authenticate user BEFORE upgrading WebSocket connection
-	userID, err := controllers.GetAuthenticatedUserID(db, r)
+	userID, err := GetAuthenticatedUserID(db, r)
 	if err != nil {
 		log.Printf("WebSocket: authentication required: %v", err)
 		http.Error(w, "Authentication required", http.StatusUnauthorized)
@@ -507,7 +506,7 @@ func HandleGroupInvitationWS(db *sql.DB, inviterID int, msg IncomingMessage) {
 
 	var groupInfo *models.Group
 	if g, gerr := models.GetGroupByID(db, groupID); gerr == nil {
-		groupInfo = g
+		groupInfo = g;
 	}
 
 	// Build notification payload
@@ -604,4 +603,16 @@ func HandleJoinRequestWS(db *sql.DB, requesterID int, msg IncomingMessage) {
 		log.Printf("ℹ️ Owner %d is offline; join request persisted in DB (owner will see later)", ownerID)
 	}
 	ClientsMutex.Unlock()
+}
+
+
+
+func SendNotification(userID int, payload []byte) {
+	ClientsMutex.Lock()
+	defer ClientsMutex.Unlock()
+
+	if conn, exists := Clients[userID]; exists {
+		jsonMsg, _ := json.Marshal(payload)
+		conn.WriteMessage(websocket.TextMessage, jsonMsg)
+	}
 }

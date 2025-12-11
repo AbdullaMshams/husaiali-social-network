@@ -9,6 +9,14 @@ import (
 	"strings"
 )
 
+type WSNotification struct {
+	Type    string `json:"type"`
+	GroupName string    `json:"group_name,omitempty"`
+	EventName string    `json:"event_name,omitempty"`
+	From    string    `json:"from"`
+}
+
+
 // HandleCreateEvent creates a new event for a group
 func HandleCreateEvent(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +91,37 @@ func HandleCreateEvent(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		var groupInfo *models.Group
+		if g, gerr := models.GetGroupByID(db, groupID); gerr == nil {
+		groupInfo = g;
+		}
+		gName := ""
+		if groupInfo != nil {
+		 gName = groupInfo.Title
+		}
+
+		inviter, ierr := models.GetUserByID(db, userID)
+			var inviterName string
+
+	if ierr == nil && inviter != nil {
+		inviterName = inviter.FirstName + " " + inviter.LastName
+	}
+
+
+		//send ws notif to all group members
+		members, err := models.GetGroupMembers(db, groupID)
+		WSNotification := WSNotification{
+			Type:    "new_group_event",
+			GroupName: gName,
+			// EventName: eName,
+			From:    inviterName,
+		}
+		payload, _ := json.Marshal(WSNotification)
+		if err == nil {
+			for _, member := range members {
+				SendNotification(member.ID, payload)
+			}
+		}
 		// Return success response
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
