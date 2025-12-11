@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # Backend Service (Go + SQLite)
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: social-network-backend
+    ports:
+      - "8082:8082"
+    environment:
+      - PORT=8082
+      - DB_PATH=./data/social-network.db
+      - MIGRATION_PATH=./backend/pkg/db/migrations/sqlite
+      - FRONTEND_URL=http://localhost:3007
+    volumes:
+      # Persist database data
+      - backend-data:/app/data
+      # Persist uploaded files
+      - backend-uploads:/app/uploads
+    networks:
+      - social-network
+    restart: unless-stopped
+
+  # Frontend Service (Next.js)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_BACKEND_URL=http://localhost:8082
+    container_name: social-network-frontend
+    ports:
+      - "3007:3007"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_BACKEND_URL=http://localhost:8082
+    depends_on:
+      - backend
+    networks:
+      - social-network
+    restart: unless-stopped
+
+networks:
+  social-network:
+    driver: bridge
+
+volumes:
+  backend-data:
+    driver: local
+  backend-uploads:
+    driver: local

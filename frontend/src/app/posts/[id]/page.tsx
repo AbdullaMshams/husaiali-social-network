@@ -353,13 +353,13 @@ export default function PostDetailPage() {
               <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6">
                 {/* Post Container (3/5) */}
                 <div>
-                  <Card className="border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)]">
+                  <Card className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)]">
                     <CardContent className="p-6 space-y-4">
                       {/* Post Header */}
                       <div className="flex items-center justify-between pb-4 border-b-2 border-[var(--border)]/30">
                         <div className="flex items-center gap-4">
                           {/* User Avatar */}
-                          <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden">
+                          <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                             <img
                               src={getAvatarUrl(
                                 post.user?.avatar,
@@ -383,13 +383,7 @@ export default function PostDetailPage() {
                         </div>
                         {/* Visibility Badge */}
                         <span
-                          className={`px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] ${
-                            post.visibility === 'public'
-                              ? 'bg-green-500 text-white'
-                              : post.visibility === 'followers'
-                              ? 'bg-yellow-500 text-white'
-                              : 'bg-purple-500 text-white'
-                          }`}
+                          className="px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] bg-main text-[var(--main-foreground)]"
                         >
                           {post.visibility === 'public'
                             ? 'Public'
@@ -442,8 +436,8 @@ export default function PostDetailPage() {
                             disabled={reacting || !post}
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "like"
-                                ? 'bg-[var(--main)] text-[var(--background)]'
-                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                ? 'bg-[var(--main)] text-[var(--main-foreground)]'
+                                : 'bg-[var(--foreground)] text-[var(--text)]'
                             } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0`}
                           >
                             <ThumbsUp className="w-4 h-4" />
@@ -463,7 +457,7 @@ export default function PostDetailPage() {
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "dislike"
                                 ? 'bg-red-500 text-white'
-                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                : 'bg-[var(--foreground)] text-[var(--text)]'
                             } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0`}
                           >
                             <ThumbsDown className="w-4 h-4" />
@@ -477,7 +471,7 @@ export default function PostDetailPage() {
 
                 {/* Comments Container (2/5) */}
                 <div>
-                  <Card className="border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] sticky top-6">
+                  <Card className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] sticky top-6">
                     <CardContent className="p-6 space-y-4">
                       <h2 className="text-xl font-heading text-[var(--text)] mb-4">
                         Comments ({comments.length})
@@ -522,7 +516,7 @@ export default function PostDetailPage() {
                               >
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-base border-2 border-[var(--border)] overflow-hidden">
+                                    <div className="w-8 h-8 rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                                       <img
                                         src={getAvatarUrl(
                                           comment.author_avatar,

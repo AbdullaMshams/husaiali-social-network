@@ -18,9 +18,16 @@ import (
 )
 
 func main() {
-	// Initialize database
-	dbPath := "./social-network.db"
-	migrationPath := "../backend/pkg/db/migrations/sqlite"
+	// Initialize database - use environment variables with fallbacks for local development
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "./social-network.db"
+	}
+
+	migrationPath := os.Getenv("MIGRATION_PATH")
+	if migrationPath == "" {
+		migrationPath = "../backend/pkg/db/migrations/sqlite"
+	}
 
 	dbConn, err := db.Initialize(dbPath, migrationPath)
 
@@ -149,9 +156,28 @@ func main() {
 		}
 	})
 
-	c := cors.New(cors.Options{
+	// Configure allowed origins - include Docker container URLs
+	allowedOrigins := []string{
+		"http://localhost:3000",
+		"http://localhost:3001",
+		"http://localhost:3002",
+		"http://localhost:3003",
+		"http://localhost:3004",
+		"http://localhost:3005",
+		"http://localhost:3006",
+		"http://localhost:3007",
+		"http://localhost:3008",
+		"http://frontend:3000",           // Docker service name
+		"http://social-network-frontend:3000", // Docker container name
+	}
 
-		AllowedOrigins: []string{"http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:3004", "http://localhost:3005", "http://localhost:3006", "http://localhost:3007", "http://localhost:3008"},
+	// Add custom frontend URL from environment if set
+	if frontendURL := os.Getenv("FRONTEND_URL"); frontendURL != "" {
+		allowedOrigins = append(allowedOrigins, frontendURL)
+	}
+
+	c := cors.New(cors.Options{
+		AllowedOrigins: allowedOrigins,
 
 		// 🔑 Allow all methods (GET, POST, etc.)
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},

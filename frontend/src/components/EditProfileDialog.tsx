@@ -145,10 +145,10 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-4 border-border bg-secondary-background">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border-4 border-[var(--border)] bg-[var(--foreground)]">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-heading text-foreground">Edit Profile</DialogTitle>
-          <DialogDescription className="text-foreground/70 font-base">
+          <DialogTitle className="text-2xl font-heading text-[var(--text)]">Edit Profile</DialogTitle>
+          <DialogDescription className="text-[var(--text-secondary)] font-base">
             Update your profile information. Leave password fields empty if you don't want to change it.
           </DialogDescription>
         </DialogHeader>
@@ -162,7 +162,7 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="firstName" className="font-heading text-foreground">
+              <Label htmlFor="firstName" className="font-heading text-[var(--text)]">
                 First Name
               </Label>
               <Input
@@ -170,12 +170,12 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 required
-                className="border-2 border-border bg-background"
+                className="border-2 border-[var(--border)] bg-[var(--background)] text-[var(--text)]"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="lastName" className="font-heading text-foreground">
+              <Label htmlFor="lastName" className="font-heading text-[var(--text)]">
                 Last Name
               </Label>
               <Input
@@ -183,13 +183,13 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 required
-                className="border-2 border-border bg-background"
+                className="border-2 border-[var(--border)] bg-[var(--background)] text-[var(--text)]"
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="nickname" className="font-heading text-foreground">
+            <Label htmlFor="nickname" className="font-heading text-[var(--text)]">
               Nickname (optional)
             </Label>
             <Input
@@ -197,12 +197,12 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               placeholder="username"
-              className="border-2 border-border bg-background"
+              className="border-2 border-[var(--border)] bg-[var(--background)] text-[var(--text)]"
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="aboutMe" className="font-heading text-foreground">
+            <Label htmlFor="aboutMe" className="font-heading text-[var(--text)]">
               About Me
             </Label>
             <textarea
@@ -210,28 +210,28 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
               value={aboutMe}
               onChange={(e) => setAboutMe(e.target.value)}
               rows={4}
-              className="flex w-full rounded-base border-2 border-border bg-background px-3 py-2 text-sm font-base text-foreground placeholder:text-foreground/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2"
+              className="flex w-full rounded-base border-2 border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm font-base text-[var(--text)] placeholder:text-[var(--text-secondary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2"
               placeholder="Tell us about yourself..."
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="font-heading text-foreground">
+            <Label htmlFor="email" className="font-heading text-[var(--text)]">
               Email (cannot be changed)
             </Label>
             <Input
               id="email"
               value={profile.email}
               disabled
-              className="border-2 border-border bg-secondary-background opacity-50"
+              className="border-2 border-[var(--border)] bg-[var(--secondary-background)] text-[var(--text)] opacity-50"
             />
           </div>
 
-          <div className="border-t-2 border-border pt-4 space-y-4">
-            <h3 className="text-lg font-heading text-foreground">Change Password</h3>
+          <div className="border-t-2 border-[var(--border)] pt-4 space-y-4">
+            <h3 className="text-lg font-heading text-[var(--text)]">Change Password</h3>
 
             <div className="space-y-2">
-              <Label htmlFor="currentPassword" className="font-heading text-foreground">
+              <Label htmlFor="currentPassword" className="font-heading text-[var(--text)]">
                 Current Password
               </Label>
               <div className="relative">
@@ -241,12 +241,12 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter current password"
-                  className="border-2 border-border bg-background pr-10"
+                  className="border-2 border-[var(--border)] bg-[var(--background)] text-[var(--text)] pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/70 hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text)]"
                 >
                   {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -254,7 +254,7 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="newPassword" className="font-heading text-foreground">
+              <Label htmlFor="newPassword" className="font-heading text-[var(--text)]">
                 New Password
               </Label>
               <div className="relative">
@@ -264,17 +264,17 @@ export default function EditProfileDialog({ open, onOpenChange, profile, onUpdat
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password (leave empty to keep current)"
-                  className="border-2 border-border bg-background pr-10"
+                  className="border-2 border-[var(--border)] bg-[var(--background)] text-[var(--text)] pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-foreground/70 hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text)]"
                 >
                   {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p className="text-xs text-foreground/60">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {newPassword && 'Password must be at least 8 characters with uppercase, lowercase, and number'}
               </p>
             </div>

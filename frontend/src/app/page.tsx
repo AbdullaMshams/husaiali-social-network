@@ -15,7 +15,6 @@ import LandingPage from '@/components/AuthPage/LandingPage';
 import CreatePostDialog from '@/components/CreatePostDialog';
 import { ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/avatar';
-import HomeNavbar from '@/components/HomeNavbar';
 
 type Visibility = 'public' | 'followers' | 'private';
 
@@ -326,21 +325,25 @@ export default function HomePage() {
       <AppSidebar />
       <SidebarInset>
         <div className="min-h-screen bg-background relative">
-          {/* Navbar - Full Width */}
-          <HomeNavbar pageName="Home Feed" />
           <div className="max-w-7xl mx-auto">
-            <div className="px-6 pb-6">
-              {/* Create Post Button */}
-              {currentUser && (
-                <div className="flex justify-end mb-6">
+            <div className="p-6">
+              {/* Header Section */}
+              <div className="flex justify-between items-center mb-8">
+                <div>
+                  <h1 className="text-4xl font-heading text-[var(--text)] mb-2">Home</h1>
+                  <p className="text-[var(--text-secondary)] font-base">See what's happening in your network</p>
+                </div>
+
+                {/* Create Post Button */}
+                {currentUser && (
                   <button
                     onClick={() => setCreatePostOpen(true)}
                     className="px-6 py-3 bg-main text-[var(--background)] border-4 border-border rounded-base font-heading hover:translate-x-boxShadowX hover:translate-y-boxShadowY transition-transform shadow-[4px_4px_0px_0px_var(--shadow)] hover:shadow-none"
                   >
                     Create Post
                   </button>
-                </div>
-              )}
+                )}
+              </div>
 
             {/* Two Column Layout - Feed + Recent Chats */}
             <div className="flex gap-6">
@@ -382,7 +385,7 @@ export default function HomePage() {
                 {posts.map((post) => (
                   <Card
                     key={post.id}
-                    className="border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all"
+                    className="bg-[var(--foreground)] border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all"
                   >
                     <CardContent className="p-6 space-y-4">
                       {/* Post Header */}
@@ -393,7 +396,7 @@ export default function HomePage() {
                             onClick={() => router.push(`/profile/${post.user_id}`)}
                             className="flex items-center gap-4 hover:opacity-80 transition-opacity"
                           >
-                            <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden">
+                            <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                               {post.user ? (
                                 <img
                                   src={getAvatarUrl(
@@ -424,13 +427,7 @@ export default function HomePage() {
                         </div>
                         {/* Visibility Badge */}
                         <span
-                          className={`px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] ${
-                            post.visibility === 'public'
-                              ? 'bg-green-500 text-white'
-                              : post.visibility === 'followers'
-                              ? 'bg-yellow-500 text-white'
-                              : 'bg-purple-500 text-white'
-                          }`}
+                          className="px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] bg-main text-[var(--main-foreground)]"
                         >
                           {post.visibility === 'public'
                             ? 'Public'
@@ -476,8 +473,8 @@ export default function HomePage() {
                             onClick={() => reactToPost(post.id, post.viewer_reaction === "like" ? "none" : "like")}
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "like"
-                                ? 'bg-[var(--main)] text-[var(--background)]'
-                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                ? 'bg-[var(--main)] text-[var(--main-foreground)]'
+                                : 'bg-[var(--foreground)] text-[var(--text)]'
                             } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
                           >
                             <ThumbsUp className="w-4 h-4" />
@@ -490,7 +487,7 @@ export default function HomePage() {
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "dislike"
                                 ? 'bg-red-500 text-white'
-                                : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                : 'bg-[var(--foreground)] text-[var(--text)]'
                             } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
                           >
                             <ThumbsDown className="w-4 h-4" />
@@ -500,7 +497,7 @@ export default function HomePage() {
                           {/* Comments Button */}
                           <button
                             onClick={() => router.push(`/posts/${post.id}`)}
-                            className="flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                            className="flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm bg-[var(--foreground)] text-[var(--text)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                           >
                             <MessageCircle className="w-4 h-4" />
                             <span>{post.comments_count ?? 0}</span>
@@ -612,7 +609,7 @@ export default function HomePage() {
                             <PopoverTrigger asChild>
                               <div className="relative cursor-pointer bg-[var(--foreground)] rounded-lg overflow-hidden border-4 border-border shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[4px] hover:translate-y-[4px] hover:shadow-none transition-all duration-200">
                                 {/* Banner Image */}
-                                <div className="relative h-[60px] bg-gradient-to-br from-orange-500 to-orange-600">
+                                <div className="relative h-[60px] bg-[var(--secondary-background)]">
                                   {group.cover_image && (
                                     <img
                                       src={`http://localhost:8082${group.cover_image}`}

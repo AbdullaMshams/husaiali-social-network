@@ -512,15 +512,13 @@ const { subscribe, isConnected } = useWebSocket();
                                    transition-all duration-200"
                       >
                         {/* Banner Image */}
-                        <div className="relative h-[120px] bg-gradient-to-br from-orange-500 to-orange-600">
-                          {group.cover_image ? (
+                        <div className="relative h-[120px] bg-[var(--secondary-background)]">
+                          {group.cover_image && (
                             <img
                               src={`http://localhost:8082${group.cover_image}`}
                               alt={group.title}
                               className="w-full h-full object-cover"
                             />
-                          ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-orange-500 to-orange-600"></div>
                           )}
 
                           {/* Server Icon Overlay - Square with Neobrutalism */}

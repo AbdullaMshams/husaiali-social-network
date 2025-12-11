@@ -11,6 +11,7 @@ type GroupWithLastMessage struct {
     ID              int            `json:"id"`
     Title           string         `json:"title"`
     CoverImage      sql.NullString `json:"-"`
+    LogoImage       sql.NullString `json:"-"`
     LastMessage     sql.NullString `json:"last_message"`
     LastMessageTime sql.NullString `json:"last_message_time"`
     LastSenderID    sql.NullInt64  `json:"last_sender_id"`
@@ -23,18 +24,19 @@ type GroupWithLastMessage struct {
 func (g GroupWithLastMessage) MarshalJSON() ([]byte, error) {
 	type Alias GroupWithLastMessage
 	return json.Marshal(&struct {
-
-		  *Alias
-    CoverImage      string `json:"cover_image"`
-    LastMessage     string `json:"last_message"`
-    LastMessageTime string `json:"last_message_time"`
-    LastSenderID    int64  `json:"last_sender_id"`
+		*Alias
+		CoverImage      string `json:"cover_image"`
+		LogoImage       string `json:"logo_image"`
+		LastMessage     string `json:"last_message"`
+		LastMessageTime string `json:"last_message_time"`
+		LastSenderID    int64  `json:"last_sender_id"`
 	}{
-		Alias: (*Alias)(&g),
-		CoverImage: g.CoverImage.String,
-		LastMessage:g.LastMessage.String,
-		LastMessageTime:g.LastMessageTime.String,
-		LastSenderID:g.LastSenderID.Int64,
+		Alias:           (*Alias)(&g),
+		CoverImage:      g.CoverImage.String,
+		LogoImage:       g.LogoImage.String,
+		LastMessage:     g.LastMessage.String,
+		LastMessageTime: g.LastMessageTime.String,
+		LastSenderID:    g.LastSenderID.Int64,
 	})
 }
 
@@ -45,6 +47,7 @@ func GetUserGroupsWithLastMessage(db *sql.DB, userID int) ([]GroupWithLastMessag
             g.id,
             g.title,
             g.cover_image,
+            g.logo_image,
             gm2.content AS last_message,
             gm2.created_at AS last_message_time,
             gm2.sender_id AS last_sender_id,
@@ -71,6 +74,7 @@ func GetUserGroupsWithLastMessage(db *sql.DB, userID int) ([]GroupWithLastMessag
 				&g.ID,
 				&g.Title,
 				&g.CoverImage,
+				&g.LogoImage,
 				&g.LastMessage,
 				&g.LastMessageTime,
 				&g.LastSenderID,

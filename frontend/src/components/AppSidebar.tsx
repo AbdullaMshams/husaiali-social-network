@@ -290,7 +290,7 @@ export default function AppSidebar() {
         <div className="mt-auto border-t-4 border-border p-4">
           <div className="flex items-center gap-3">
             {/* User Avatar */}
-            <div className="w-10 h-10 rounded-full border-2 border-border overflow-hidden flex-shrink-0">
+            <div className="w-10 h-10 rounded-base border-2 border-border overflow-hidden flex-shrink-0 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
               <img
                 src={getAvatarUrl(userAvatar, userFirstName, userLastName, API_BASE)}
                 alt={`${userFirstName} ${userLastName}`}

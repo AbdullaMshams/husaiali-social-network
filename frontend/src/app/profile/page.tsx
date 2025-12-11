@@ -285,7 +285,7 @@ export default function ProfilePage() {
 
                   <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
                     {/* Primary profile panel */}
-                    <Card className="border-4 border-border shadow-shadow">
+                    <Card className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
                       <CardContent className="flex flex-col gap-6 p-6 md:flex-row">
                         {/* Avatar with fixed aspect ratio */}
                         <div className="mx-auto w-full max-w-[260px] aspect-square overflow-hidden rounded-base border-4 border-[var(--border)] bg-[var(--secondary-background)] md:w-2/5 relative group">
@@ -376,21 +376,21 @@ export default function ProfilePage() {
                           <div className="grid grid-cols-3 gap-3">
                             <button
                               onClick={() => setFollowersDialogOpen(true)}
-                              className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center hover:bg-background transition-colors cursor-pointer"
+                              className="rounded-base border-4 border-[var(--border)] bg-[var(--foreground)] px-4 py-3 text-center hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
                             >
                               <p className="text-xl font-heading text-[var(--text)]">{profile.followersCount}</p>
-                              <p className="text-xs text-[var(--text)]/70 font-base">Followers</p>
+                              <p className="text-xs text-[var(--text-secondary)] font-base">Followers</p>
                             </button>
                             <button
                               onClick={() => setFollowingDialogOpen(true)}
-                              className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center hover:bg-background transition-colors cursor-pointer"
+                              className="rounded-base border-4 border-[var(--border)] bg-[var(--foreground)] px-4 py-3 text-center hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all cursor-pointer shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
                             >
                               <p className="text-xl font-heading text-[var(--text)]">{profile.followingCount}</p>
-                              <p className="text-xs text-[var(--text)]/70 font-base">Following</p>
+                              <p className="text-xs text-[var(--text-secondary)] font-base">Following</p>
                             </button>
-                            <div className="rounded-base border-2 border-border bg-secondary-background px-4 py-3 text-center">
+                            <div className="rounded-base border-4 border-[var(--border)] bg-[var(--foreground)] px-4 py-3 text-center shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
                               <p className="text-xl font-heading text-[var(--text)]">{createdYear}</p>
-                              <p className="text-xs text-[var(--text)]/70 font-base">Since</p>
+                              <p className="text-xs text-[var(--text-secondary)] font-base">Since</p>
                             </div>
                           </div>
 
@@ -404,7 +404,7 @@ export default function ProfilePage() {
 
                     <div className="flex flex-col gap-6">
                       {/* Privacy toggle */}
-                      <Card className="border-4 border-border shadow-shadow">
+                      <Card className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
                         <CardContent className="flex flex-col gap-4 p-4">
                           <div className="flex gap-3">
                             <Button
@@ -430,24 +430,24 @@ export default function ProfilePage() {
                       </Card>
 
                       {/* Pending list */}
-                      <Card className="flex-1 border-4 border-border shadow-shadow">
+                      <Card className="flex-1 bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
                         <CardContent className="flex h-full flex-col gap-4 p-4">
                           <div>
                             <p className="text-sm font-heading text-[var(--text)]">Pending</p>
                           </div>
                           <div className="space-y-3">
                             {pendingRequests.length === 0 ? (
-                              <p className="text-xs text-[var(--text)]/70 font-base">
+                              <p className="text-xs text-[var(--text-secondary)] font-base">
                                 No pending follow requests at the moment.
                               </p>
                             ) : (
                               pendingRequests.map((req) => (
                                 <div
                                   key={req.id}
-                                  className="rounded-base border-2 border-border bg-secondary-background p-3 text-sm"
+                                  className="rounded-base border-2 border-[var(--border)] bg-[var(--secondary-background)] p-3 text-sm"
                                 >
                                   <div className="mb-3 flex items-center gap-3">
-                                    <div className="h-10 w-10 overflow-hidden rounded-full border-2 border-border bg-background flex items-center justify-center">
+                                    <div className="h-10 w-10 overflow-hidden rounded-base border-2 border-[var(--border)] bg-[var(--background)] flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                                       {req.avatarPath ? (
                                         <img
                                           src={`${API_BASE}${req.avatarPath}`}
@@ -501,9 +501,9 @@ export default function ProfilePage() {
                   <div className="mt-6">
                     <h2 className="text-2xl font-heading text-[var(--text)] mb-4">My Posts</h2>
                     {posts.length === 0 ? (
-                      <Card className="border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)]">
+                      <Card className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
                         <CardContent className="p-6">
-                          <p className="text-[var(--text)]/70 text-sm font-base text-center">No posts yet.</p>
+                          <p className="text-[var(--text-secondary)] text-sm font-base text-center">No posts yet.</p>
                         </CardContent>
                       </Card>
                     ) : (
@@ -511,18 +511,18 @@ export default function ProfilePage() {
                         {posts.map((post) => (
                           <Card
                             key={post.id}
-                            className="border-4 border-border shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all"
+                            className="bg-[var(--foreground)] border-4 border-[var(--border)] shadow-[6px_6px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,0.3)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all"
                           >
                             <CardContent className="p-6 space-y-4">
                               {/* Post Header */}
-                              <div className="flex items-center justify-between pb-4 border-b-2 border-border/30">
+                              <div className="flex items-center justify-between pb-4 border-b-2 border-[var(--border)]/30">
                                 <div className="flex items-center gap-4">
                                   {/* User Avatar - Clickable */}
                                   <button
                                     onClick={() => router.push(`/profile/${post.user_id}`)}
                                     className="flex items-center gap-4 hover:opacity-80 transition-opacity"
                                   >
-                                    <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden">
+                                    <div className="w-12 h-12 rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                                       {post.user ? (
                                         <img
                                           src={getAvatarUrl(
@@ -553,13 +553,7 @@ export default function ProfilePage() {
                                 </div>
                                 {/* Visibility Badge */}
                                 <span
-                                  className={`px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] ${
-                                    post.visibility === 'public'
-                                      ? 'bg-green-500 text-white'
-                                      : post.visibility === 'followers'
-                                      ? 'bg-yellow-500 text-white'
-                                      : 'bg-purple-500 text-white'
-                                  }`}
+                                  className="px-3 py-1.5 rounded-base border-2 border-[var(--border)] text-xs font-heading shadow-[2px_2px_0px_0px_rgba(0,0,0,0.1)] bg-main text-[var(--main-foreground)]"
                                 >
                                   {post.visibility === 'public'
                                     ? 'Public'
@@ -605,8 +599,8 @@ export default function ProfilePage() {
                                     onClick={() => handleReactToPost(post.id, post.viewer_reaction === "like" ? "none" : "like")}
                                     className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                                       post.viewer_reaction === "like"
-                                        ? 'bg-[var(--main)] text-[var(--background)]'
-                                        : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                        ? 'bg-[var(--main)] text-[var(--main-foreground)]'
+                                        : 'bg-[var(--foreground)] text-[var(--text)]'
                                     } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
                                   >
                                     <ThumbsUp className="w-4 h-4" />
@@ -619,7 +613,7 @@ export default function ProfilePage() {
                                     className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                                       post.viewer_reaction === "dislike"
                                         ? 'bg-red-500 text-white'
-                                        : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
+                                        : 'bg-[var(--foreground)] text-[var(--text)]'
                                     } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
                                   >
                                     <ThumbsDown className="w-4 h-4" />
@@ -629,7 +623,7 @@ export default function ProfilePage() {
                                   {/* Comments Button */}
                                   <button
                                     onClick={() => router.push(`/posts/${post.id}`)}
-                                    className="flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
+                                    className="flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm bg-[var(--foreground)] text-[var(--text)] hover:translate-x-0.5 hover:translate-y-0.5 transition-all shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                                   >
                                     <MessageCircle className="w-4 h-4" />
                                     <span>0</span>

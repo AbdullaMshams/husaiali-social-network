@@ -142,7 +142,7 @@ export default function FollowersFollowingDialog({
                   className="flex items-center justify-between p-4 border-2 border-border bg-background rounded-base"
                 >
                   <div className="flex items-center gap-3 flex-1">
-                    <div className="w-12 h-12 rounded-full border-2 border-border bg-secondary-background overflow-hidden flex items-center justify-center flex-shrink-0">
+                    <div className="w-12 h-12 rounded-base border-2 border-border bg-secondary-background overflow-hidden flex items-center justify-center flex-shrink-0 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                       {avatarUrl ? (
                         <img
                           src={avatarUrl}
