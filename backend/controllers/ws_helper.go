@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"log"
 	"sync"
 
@@ -18,6 +19,7 @@ var (
 
 // SendNotification sends a WebSocket notification to a specific user if they're online
 func SendNotification(userID int, payload []byte) {
+	fmt.Println("TRYING TO SEND NOTIFS $$$$$$$$$$$$$")
 	WSClientsMutex.Lock()
 	defer WSClientsMutex.Unlock()
 

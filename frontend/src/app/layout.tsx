@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import ThemeToggleButton from '@/components/ThemeToggleButton';
 import { Toaster } from 'sonner';
+import NotificationWrapper from '@/components/NotificationWrapper';
 import "./globals.css";
 
 
@@ -50,6 +51,10 @@ export default function RootLayout({
             }}
           />
         </ThemeProvider>
+        {/* 🔑 Wrap the entire application content */}
+        <AuthProvider>
+          <NotificationWrapper>{children}</NotificationWrapper>
+        </AuthProvider>
       </body>
     </html>
   );
