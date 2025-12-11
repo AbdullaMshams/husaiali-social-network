@@ -54,6 +54,28 @@ export interface User {
   about_me?: string;
 }
 
+// Group post types
+export interface GroupPost {
+  id: number;
+  group_id: number;
+  user_id: number;
+  content: string;
+  image_path?: string;
+  created_at: string;
+  likes_count: number;
+  viewer_reaction?: string;
+}
+
+export interface GroupPostComment {
+  id: number;
+  group_post_id: number;
+  user_id: number;
+  content: string;
+  created_at: string;
+  author_first_name: string;
+  author_last_name: string;
+}
+
 // ✅ Helper for requests with session cookies
 async function fetchWithAuth(url: string, options: RequestInit = {}) {
   const response = await fetch(url, {
@@ -236,4 +258,81 @@ export async function kickMember(groupId: number, userId: number) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ user_id: userId }),
   });
+}
+
+// =========================
+// Group posts
+// =========================
+
+// Create a new post in a group
+export async function createGroupPost(
+  groupId: number,
+  content: string,
+  image?: File
+): Promise<GroupPost> {
+  const formData = new FormData();
+  formData.append('content', content);
+  if (image) {
+    formData.append('image', image);
+  }
+
+  return fetchWithAuth(`${API_BASE}/groups/${groupId}/posts`, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+// List posts for a group
+export async function getGroupPosts(
+  groupId: number,
+  limit = 20,
+  offset = 0
+): Promise<GroupPost[]> {
+  return fetchWithAuth(
+    `${API_BASE}/groups/${groupId}/posts?limit=${limit}&offset=${offset}`
+  );
+}
+
+// React (like/unlike) to a group post
+export async function reactToGroupPost(
+  groupId: number,
+  postId: number,
+  reaction: string
+): Promise<GroupPost> {
+  return fetchWithAuth(
+    `${API_BASE}/groups/${groupId}/posts/${postId}/reactions`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reaction }),
+    }
+  );
+}
+
+// Add a comment to a group post
+export async function addGroupPostComment(
+  groupId: number,
+  postId: number,
+  content: string
+): Promise<GroupPostComment> {
+  return fetchWithAuth(
+    `${API_BASE}/groups/${groupId}/posts/${postId}/comments`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    }
+  );
+}
+
+// List comments for a group post
+export async function getGroupPostComments(
+  groupId: number,
+  postId: number,
+  limit = 20,
+  offset = 0
+): Promise<GroupPostComment[]> {
+  return fetchWithAuth(
+    `${API_BASE}/groups/${groupId}/posts/${postId}/comments?limit=${limit}&offset=${offset}`
+  );
 }

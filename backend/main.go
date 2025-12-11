@@ -310,6 +310,39 @@ func main() {
 
 	// Catch-all for group nested routes - handle /api/groups/:id/messages, /api/groups/:id/members, /api/groups/:id/events, /api/groups/:id/kick, /api/groups/:id/leave, and DELETE /api/groups/:id
 	router.HandleFunc("/api/groups/", func(w http.ResponseWriter, r *http.Request) {
+		// Handle group posts paths first: /api/groups/{id}/posts...
+		if strings.Contains(r.URL.Path, "/posts") {
+			// /api/groups/{groupId}/posts
+			if strings.HasSuffix(r.URL.Path, "/posts") {
+				if r.Method == http.MethodPost || r.Method == http.MethodOptions {
+					controllers.HandleCreateGroupPost(w, r)
+					return
+				}
+				if r.Method == http.MethodGet {
+					controllers.HandleListGroupPosts(w, r)
+					return
+				}
+			}
+
+			// Comments: /api/groups/{groupId}/posts/{postId}/comments
+			if strings.Contains(r.URL.Path, "/comments") {
+				if r.Method == http.MethodPost || r.Method == http.MethodOptions {
+					controllers.HandleAddGroupPostComment(w, r)
+					return
+				}
+				if r.Method == http.MethodGet {
+					controllers.HandleListGroupPostComments(w, r)
+					return
+				}
+			}
+
+			// Reactions: /api/groups/{groupId}/posts/{postId}/reactions
+			if strings.HasSuffix(r.URL.Path, "/reactions") {
+				controllers.HandleReactToGroupPost(w, r)
+				return
+			}
+		}
+
 		// Handle /messages paths
 		if strings.Contains(r.URL.Path, "/messages") {
 			if r.Method == http.MethodGet || r.Method == http.MethodOptions {

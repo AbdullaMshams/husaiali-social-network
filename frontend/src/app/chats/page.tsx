@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { getUserChats, getGroupMembers, getPrivateChats, type ChatGroup, type Message, type GroupMember, type PrivateChat } from '@/services/chatService';
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
-import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, deleteGroup, leaveGroup, kickMember, type User, type JoinRequest } from '@/services/groupService';
+import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, deleteGroup, leaveGroup, kickMember, createGroupPost, getGroupPosts, type User, type JoinRequest, type GroupPost } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -84,6 +84,14 @@ export default function ChatsPage() {
   const [memberToKick, setMemberToKick] = useState<GroupMember | null>(null);
   const [showDeleteGroupDialog, setShowDeleteGroupDialog] = useState(false);
   const [showLeaveGroupDialog, setShowLeaveGroupDialog] = useState(false);
+
+  // Group posts state (per selected group)
+  const [groupPosts, setGroupPosts] = useState<GroupPost[]>([]);
+  const [loadingGroupPosts, setLoadingGroupPosts] = useState(false);
+  const [isCreatePostDialogOpen, setIsCreatePostDialogOpen] = useState(false);
+  const [newPostContent, setNewPostContent] = useState('');
+  const [newPostImage, setNewPostImage] = useState<File | null>(null);
+  const [newPostImagePreview, setNewPostImagePreview] = useState<string | null>(null);
 
   // WebSocket connection
   useEffect(() => {
@@ -246,6 +254,7 @@ export default function ChatsPage() {
     if (selectedChatId && selectedChatType === 'group') {
       loadGroupMembers(selectedChatId);
       loadGroupEvents(selectedChatId);
+      loadGroupPosts(selectedChatId);
       // Load join requests for admin
       const selectedChat = combinedChats.find(chat => chat.id === selectedChatId);
       if (selectedChat && selectedChat.chatType === 'group' && currentUser && selectedChat.owner_id === currentUser.id) {
@@ -487,6 +496,34 @@ export default function ChatsPage() {
     } catch (err) {
       console.error('Failed to delete event:', err);
       alert('Failed to delete event');
+    }
+  };
+
+  const loadGroupPosts = async (groupId: number) => {
+    try {
+      setLoadingGroupPosts(true);
+      const posts = await getGroupPosts(groupId, 20, 0);
+      setGroupPosts(posts);
+    } catch (err) {
+      console.error('Failed to load group posts:', err);
+    } finally {
+      setLoadingGroupPosts(false);
+    }
+  };
+
+  const handleCreateGroupPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedChatId || !newPostContent.trim()) return;
+
+    try {
+      const post = await createGroupPost(selectedChatId, newPostContent.trim(), newPostImage || undefined);
+      setGroupPosts(prev => [post, ...prev]);
+      setNewPostContent('');
+      setNewPostImage(null);
+      setIsCreatePostDialogOpen(false);
+    } catch (err) {
+      console.error('Failed to create group post:', err);
+      toast.error('Failed to create post');
     }
   };
 
@@ -762,7 +799,7 @@ export default function ChatsPage() {
                             <div className="space-y-1">
                               <button
                                 onClick={() => {
-                                  toast.info('Create post feature coming soon!');
+                                  setIsCreatePostDialogOpen(true);
                                 }}
                                 className="w-full px-4 py-2 text-left text-sm font-heading text-[var(--text)] hover:bg-main hover:text-[var(--background)] rounded-base border-2 border-transparent hover:border-border transition-all"
                               >
@@ -786,6 +823,36 @@ export default function ChatsPage() {
 
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {/* Group posts section (only for group chats) */}
+                {selectedChat.chatType === 'group' && (
+                  <div className="space-y-3 mb-4">
+                    {loadingGroupPosts ? (
+                      <div className="flex justify-center py-4">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-border" />
+                      </div>
+                    ) : groupPosts.length === 0 ? null : (
+                      <div className="space-y-2">
+                        {groupPosts.map((post) => (
+                          <div key={post.id} className="p-3 bg-[var(--foreground)] border-2 border-border rounded-base">
+                            <p className="font-base text-sm text-[var(--text)] whitespace-pre-wrap">{post.content}</p>
+                            {post.image_path && (
+                              <div className="mt-2">
+                                <img
+                                  src={`http://localhost:8082${post.image_path}`}
+                                  alt="Group post"
+                                  className="max-h-64 rounded-base border-2 border-border object-contain"
+                                />
+                              </div>
+                            )}
+                            <p className="text-xs font-base text-[var(--text-secondary)] mt-1">
+                              {formatMessageTime(post.created_at)}  b7 {post.likes_count} likes
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {loadingMessages ? (
                   <div className="flex justify-center items-center h-full">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-border"></div>
@@ -1150,6 +1217,101 @@ export default function ChatsPage() {
           </div>
         </SidebarInset>
       </SidebarProvider>
+
+      {selectedChat && selectedChat.chatType === 'group' && (
+        <Dialog
+          open={isCreatePostDialogOpen}
+          onOpenChange={(open) => {
+            setIsCreatePostDialogOpen(open);
+            if (!open) {
+              setNewPostContent('');
+              setNewPostImage(null);
+              setNewPostImagePreview(null);
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create a group post</DialogTitle>
+              <DialogDescription>
+                Share an update with members of "{selectedChat.title}".
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleCreateGroupPost} className="space-y-3">
+              <textarea
+                value={newPostContent}
+                onChange={(e) => setNewPostContent(e.target.value)}
+                placeholder="Write a caption..."
+                className="w-full px-3 py-2 bg-background text-[var(--text)] border-2 border-border rounded-base font-base text-sm resize-none"
+                rows={4}
+              />
+
+              <div className="space-y-2">
+                <label className="block text-xs font-base text-[var(--text-secondary)]">
+                  Image (optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setNewPostImage(file);
+                    if (file) {
+                      const previewUrl = URL.createObjectURL(file);
+                      setNewPostImagePreview(previewUrl);
+                    } else {
+                      setNewPostImagePreview(null);
+                    }
+                  }}
+                  className="text-xs text-[var(--text-secondary)]"
+                />
+              </div>
+
+              {newPostImagePreview && (
+                <div className="mt-3 relative w-full max-h-64 border-2 border-border rounded-base overflow-hidden shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                  <img
+                    src={newPostImagePreview}
+                    alt="Post preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewPostImage(null);
+                      setNewPostImagePreview(null);
+                    }}
+                    className="absolute top-2 right-2 bg-red-500 text-[var(--text)] px-3 py-1 rounded-base font-heading text-xs border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_rgba(0,0,0,1)] transition-all"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreatePostDialogOpen(false);
+                    setNewPostContent('');
+                    setNewPostImage(null);
+                    setNewPostImagePreview(null);
+                  }}
+                  className="px-4 py-1.5 bg-secondary text-[var(--text)] border-2 border-border rounded-base font-heading text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-main text-[var(--background)] border-2 border-border rounded-base font-heading text-xs"
+                >
+                  Post
+                </button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Events Dialog */}
       <Dialog open={isEventsSheetOpen} onOpenChange={setIsEventsSheetOpen}>
