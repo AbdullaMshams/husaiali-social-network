@@ -14,9 +14,10 @@ import (
 type ProfileResponse struct {
 	Profile models.User `json:"profile"`
 	Context struct {
-		IsOwner      bool   `json:"isOwner"`
-		FollowStatus string `json:"followStatus"` // "none", "pending", "accepted", "declined"
-		CanView      bool   `json:"canView"`      // Can visitor see full profile?
+		IsOwner        bool   `json:"isOwner"`
+		FollowStatus   string `json:"followStatus"`   // "none", "pending", "accepted", "declined"
+		CanView        bool   `json:"canView"`        // Can visitor see full profile?
+		IsMutualFollow bool   `json:"isMutualFollow"` // Both users follow each other
 	} `json:"context"`
 }
 
@@ -71,6 +72,14 @@ func GetUserProfileHandler(db *sql.DB) http.HandlerFunc {
 				resp.Context.FollowStatus = status
 			} else {
 				log.Printf("Error checking follow status: %v", err)
+			}
+
+			// Check if mutual follow (both users follow each other with accepted status)
+			if resp.Context.FollowStatus == "accepted" {
+				reverseStatus, err := models.CheckFollowStatus(db, profileID, currentUserID)
+				if err == nil && reverseStatus == "accepted" {
+					resp.Context.IsMutualFollow = true
+				}
 			}
 		}
 

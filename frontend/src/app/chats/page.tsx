@@ -166,12 +166,55 @@ export default function ChatsPage() {
       setLoadingMessages(false);
     });
 
+    // Subscribe to new group post events
+    const unsubNewGroupPost = subscribe('new_group_post', (data) => {
+      console.log('📝 New group post received:', data);
+      const postGroupId = data.group_id;
+      const newPost = data.post;
+
+      // Only add if we're viewing the same group
+      if (selectedChatType === 'group' && selectedChatId === postGroupId && newPost) {
+        console.log('📝 Adding new post to current group view');
+        setGroupPosts(prev => [newPost, ...prev]);
+      }
+    });
+
+    // Subscribe to join_request events (for group owners to see real-time requests)
+    const unsubJoinRequest = subscribe('join_request', (data) => {
+      console.log('📬 New join request received:', data);
+      const requestGroupId = data.group_id;
+
+      // If we're currently viewing this group as owner, reload the requests
+      if (selectedChatType === 'group' && selectedChatId === requestGroupId) {
+        console.log('📬 Reloading join requests for current group');
+        // Create a new JoinRequest object from the notification data
+        const newRequest: JoinRequest = {
+          id: data.request_id || Date.now(), // Use request_id if available, or temporary ID
+          group_id: requestGroupId,
+          user_id: data.requester_id,
+          status: 'pending',
+          created_at: data.timestamp || new Date().toISOString(),
+        };
+
+        // Add to join requests if not already present
+        setJoinRequests(prev => {
+          const exists = prev.some(req => req.user_id === data.requester_id && req.group_id === requestGroupId);
+          if (!exists) {
+            return [newRequest, ...prev];
+          }
+          return prev;
+        });
+      }
+    });
+
     return () => {
       console.log('🔌 Chats: Cleaning up message subscriptions');
       unsubChatMessage();
       unsubHistory();
+      unsubNewGroupPost();
+      unsubJoinRequest();
     };
-  }, [isConnected, subscribe]);
+  }, [isConnected, subscribe, selectedChatId, selectedChatType]);
 
   // Load chats when page loads and when WebSocket connects
   useEffect(() => {
@@ -847,8 +890,8 @@ export default function ChatsPage() {
                    })) : [])
                   ]
                   .sort((a, b) => {
-                    const timeA = new Date(a.timestamp || a.created_at || 0).getTime();
-                    const timeB = new Date(b.timestamp || b.created_at || 0).getTime();
+                    const timeA = new Date(a.timestamp || 0).getTime();
+                    const timeB = new Date(b.timestamp || 0).getTime();
                     return timeA - timeB;
                   })
                   .map((item) => {

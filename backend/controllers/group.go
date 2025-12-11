@@ -351,6 +351,28 @@ func HandleJoinRequest(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		// Send real-time WebSocket notification to group owner
+		group, gerr := models.GetGroupByID(db, req.GroupID)
+		if gerr == nil && group != nil {
+			requester, rerr := models.GetUserByID(db, userID)
+			if rerr == nil && requester != nil {
+				payload := map[string]interface{}{
+					"type":           "join_request",
+					"requester_id":   userID,
+					"requester_name": requester.FirstName + " " + requester.LastName,
+					"group_id":       req.GroupID,
+					"group_name":     group.Title,
+					"timestamp":      time.Now().Format("2006-01-02 15:04:05"),
+				}
+				if requester.AvatarPath != nil {
+					payload["requester_avatar"] = *requester.AvatarPath
+				}
+				payloadBytes, _ := json.Marshal(payload)
+				SendNotification(group.OwnerID, payloadBytes)
+				log.Printf("📤 Real-time join request notification sent to owner %d", group.OwnerID)
+			}
+		}
+
 		//Return success response
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": true,
@@ -608,6 +630,26 @@ func HandleCreateInvitation(db *sql.DB) http.HandlerFunc {
 			log.Printf("HandleInviteToGroup: failed to invite user: %v", err)
 			http.Error(w, `{"error":"could not send invitation"}`, http.StatusInternalServerError)
 			return
+		}
+
+		// Send real-time WebSocket notification to invitee
+		inviter, ierr := models.GetUserByID(db, inviterID)
+		group, gerr := models.GetGroupByID(db, reqBody.GroupID)
+		if ierr == nil && inviter != nil && gerr == nil && group != nil {
+			payload := map[string]interface{}{
+				"type":         "group_invitation",
+				"inviter_id":   inviterID,
+				"inviter_name": inviter.FirstName + " " + inviter.LastName,
+				"group_id":     reqBody.GroupID,
+				"group_name":   group.Title,
+				"timestamp":    time.Now().Format("2006-01-02 15:04:05"),
+			}
+			if inviter.AvatarPath != nil {
+				payload["inviter_avatar"] = *inviter.AvatarPath
+			}
+			payloadBytes, _ := json.Marshal(payload)
+			SendNotification(reqBody.UserID, payloadBytes)
+			log.Printf("📤 Real-time group invitation notification sent to user %d", reqBody.UserID)
 		}
 
 		// Success response

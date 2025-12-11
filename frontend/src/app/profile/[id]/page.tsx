@@ -11,7 +11,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import FollowersFollowingDialog from "@/components/FollowersFollowingDialog";
 import { sendFollowRequest, unfollow } from "@/lib/api/follows";
 import { getAvatarUrl } from "@/lib/avatar";
-import { ThumbsUp, ThumbsDown, MessageCircle } from "lucide-react";
+import { ThumbsUp, ThumbsDown, MessageCircle, Mail } from "lucide-react";
 
 type ProfileResponse = {
   profile: {
@@ -32,6 +32,7 @@ type ProfileResponse = {
     isOwner: boolean;
     followStatus: "none" | "pending" | "accepted" | "declined";
     canView: boolean;
+    isMutualFollow: boolean;
   };
 };
 
@@ -273,34 +274,47 @@ export default function VisitedProfilePage() {
                                 @{profile.nickname ?? "username"}
                               </p>
                             </div>
-                            {/* Follow/Unfollow button */}
-                            {context.followStatus === "none" && (
-                              <Button 
-                                size="sm" 
-                                variant="default"
-                                onClick={handleFollow}
+                            <div className="flex items-center gap-2">
+                              {/* Follow/Unfollow button */}
+                              {context.followStatus === "none" && (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={handleFollow}
+                                >
+                                  Follow
+                                </Button>
+                              )}
+                              {context.followStatus === "pending" && (
+                                <Button
+                                  size="sm"
+                                  variant="neutral"
+                                  disabled
+                                >
+                                  Pending
+                                </Button>
+                              )}
+                              {context.followStatus === "accepted" && (
+                                <Button
+                                  size="sm"
+                                  variant="neutral"
+                                  onClick={handleUnfollow}
+                                >
+                                  Unfollow
+                                </Button>
+                              )}
+                              {/* Message button - only active when mutual follow */}
+                              <Button
+                                size="sm"
+                                variant={context.isMutualFollow ? "default" : "neutral"}
+                                disabled={!context.isMutualFollow}
+                                onClick={() => router.push(`/chats?userId=${profile.id}`)}
+                                title={context.isMutualFollow ? "Send a message" : "You must follow each other to message"}
                               >
-                                Follow
+                                <Mail className="w-4 h-4 mr-1" />
+                                Message
                               </Button>
-                            )}
-                            {context.followStatus === "pending" && (
-                              <Button 
-                                size="sm" 
-                                variant="neutral"
-                                disabled
-                              >
-                                Pending
-                              </Button>
-                            )}
-                            {context.followStatus === "accepted" && (
-                              <Button 
-                                size="sm" 
-                                variant="neutral"
-                                onClick={handleUnfollow}
-                              >
-                                Unfollow
-                              </Button>
-                            )}
+                            </div>
                           </div>
 
                           {/* Clickable stats */}

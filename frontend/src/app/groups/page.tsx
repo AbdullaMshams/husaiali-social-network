@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import * as groupService from '@/services/groupService';
 import type { Group, GroupDetails, Invitation } from '@/services/groupService';
 import { useAuth } from '@/context/AuthContext';
+import { useWebSocket } from '@/contexts/WebSocketContext';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
@@ -21,6 +22,7 @@ export default function GroupsPage() {
 
 const { user } = useAuth();
 const currentUserId = user?.id;
+const { subscribe, isConnected } = useWebSocket();
 
   // Helper function to get initials from group title (max 3 letters)
   const getGroupInitials = (title: string): string => {
@@ -80,6 +82,24 @@ const currentUserId = user?.id;
     loadGroups();
     loadInvitations();
   }, []);
+
+  // Subscribe to real-time group invitation events
+  useEffect(() => {
+    if (!isConnected) return;
+
+    console.log('✅ Groups page: Setting up invitation subscription');
+
+    const unsubGroupInvitation = subscribe('group_invitation', (data) => {
+      console.log('📬 New group invitation received:', data);
+      // Reload invitations to get the full data from the server
+      loadInvitations();
+    });
+
+    return () => {
+      console.log('🔌 Groups page: Cleaning up invitation subscription');
+      unsubGroupInvitation();
+    };
+  }, [isConnected, subscribe]);
 
   const loadGroups = async () => {
     try {

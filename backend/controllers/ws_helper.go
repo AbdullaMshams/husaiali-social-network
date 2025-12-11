@@ -79,3 +79,30 @@ func LeaveWSRoom(userID int, room string) {
 func GetWSRoomMembers(room string) map[int]bool {
 	return WSRooms[room]
 }
+
+// BroadcastToRoom sends a message to all members of a room
+func BroadcastToRoom(room string, payload []byte, excludeUserID int) {
+	WSClientsMutex.Lock()
+	defer WSClientsMutex.Unlock()
+
+	members := WSRooms[room]
+	if members == nil {
+		log.Printf("⚠️ Room %s has no members for broadcast", room)
+		return
+	}
+
+	for memberID := range members {
+		if memberID == excludeUserID {
+			continue // Skip the sender
+		}
+		if conn, exists := WSClients[memberID]; exists {
+			err := conn.WriteMessage(websocket.TextMessage, payload)
+			if err != nil {
+				log.Printf("❌ Failed to broadcast to user %d: %v", memberID, err)
+				delete(WSClients, memberID)
+			} else {
+				log.Printf("📤 Broadcast sent to user %d in room %s", memberID, room)
+			}
+		}
+	}
+}

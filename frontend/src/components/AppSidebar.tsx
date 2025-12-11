@@ -245,7 +245,7 @@ export default function AppSidebar() {
                         tooltip={isCollapsed ? `${friend.firstName} ${friend.lastName}` : undefined}
                         className="w-full justify-start gap-3 border-2 border-border bg-background hover:bg-main hover:text-[var(--background)] rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all py-5"
                       >
-                        <div className="w-8 h-8 rounded-full border-2 border-border overflow-hidden flex-shrink-0">
+                        <div className="w-8 h-8 rounded-base border-2 border-border overflow-hidden flex-shrink-0 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
                           <img
                             src={friendAvatarUrl}
                             alt={`${friend.firstName} ${friend.lastName}`}

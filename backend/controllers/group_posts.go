@@ -83,6 +83,17 @@ func HandleCreateGroupPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
+	// Broadcast new post to all members in the group room
+	roomName := fmt.Sprintf("group_%d", groupID)
+	postPayload := map[string]interface{}{
+		"type":     "new_group_post",
+		"group_id": groupID,
+		"post":     post,
+	}
+	payloadBytes, _ := json.Marshal(postPayload)
+	BroadcastToRoom(roomName, payloadBytes, userID)
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(post)
 }

@@ -556,7 +556,7 @@ export default function HomePage() {
                             className="w-full flex items-center gap-3 p-3 bg-background border-2 border-border rounded-base hover:translate-x-1 hover:translate-y-1 transition-all shadow-[3px_3px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none"
                           >
                             {/* Chat Avatar */}
-                            <div className={`w-10 h-10 rounded-base border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] ${chat.chatType === 'group' && !chat.logo_image ? 'bg-main' : chat.chatType === 'group' ? 'bg-[var(--foreground)]' : 'bg-gradient-to-br from-cyan-400 to-blue-500'} flex items-center justify-center overflow-hidden flex-shrink-0`}>
+                            <div className={`w-10 h-10 rounded-base border-2 border-border shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] ${chat.chatType === 'group' && chat.logo_image ? 'bg-[var(--foreground)]' : chat.chatType === 'group' ? 'bg-main' : 'bg-accent'} flex items-center justify-center overflow-hidden flex-shrink-0`}>
                               {chat.chatType === 'group' && chat.logo_image ? (
                                 <img
                                   src={`http://localhost:8082${chat.logo_image}`}
@@ -564,7 +564,7 @@ export default function HomePage() {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <span className={`${chat.chatType === 'group' ? 'text-[var(--background)]' : 'text-white'} font-heading text-sm`}>
+                                <span className={`${chat.chatType === 'group' ? 'text-[var(--background)]' : 'text-[var(--text)]'} font-heading text-sm font-bold`}>
                                   {chat.chatType === 'group' ? getGroupInitials(chat.title) : chat.title.charAt(0).toUpperCase()}
                                 </span>
                               )}
