@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { getUserChats, getGroupMembers, getPrivateChats, type ChatGroup, type Message, type GroupMember, type PrivateChat } from '@/services/chatService';
+import { useWebSocket } from '@/contexts/WebSocketContext';
 import { getGroupEvents, createEvent, respondToEvent, deleteEvent, type Event } from '@/services/eventService';
 import { getMutualFollowers, inviteToGroup, getGroupRequests, acceptJoinRequest, declineJoinRequest, deleteGroup, leaveGroup, kickMember, createGroupPost, getGroupPosts, type User, type JoinRequest, type GroupPost } from '@/services/groupService';
 import { getSessionUser, type SessionUser } from '@/lib/api/auth';
@@ -35,6 +36,8 @@ const getGroupInitials = (title: string): string => {
 export default function ChatsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { isConnected, sendMessage: wsSendMessage, subscribe } = useWebSocket();
+
   const [chats, setChats] = useState<ChatGroup[]>([]);
   const [privateChats, setPrivateChats] = useState<PrivateChat[]>([]);
   const [combinedChats, setCombinedChats] = useState<CombinedChat[]>([]);
@@ -47,9 +50,8 @@ export default function ChatsPage() {
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [ws, setWs] = useState<WebSocket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
   const currentRoomRef = useRef<string | null>(null);
+  const joinedRoomsRef = useRef<Set<string>>(new Set()); // Track all rooms we've joined in this session
   const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
 
@@ -93,78 +95,83 @@ export default function ChatsPage() {
   const [newPostImage, setNewPostImage] = useState<File | null>(null);
   const [newPostImagePreview, setNewPostImagePreview] = useState<string | null>(null);
 
-  // WebSocket connection
+  // Subscribe to WebSocket messages for chat
   useEffect(() => {
-    console.log('🔄 Connecting to WebSocket...');
-    const websocket = new WebSocket('ws://localhost:8082/ws');
+    if (!isConnected) {
+      console.log('📵 Chats: WebSocket not connected yet');
+      return;
+    }
 
-    websocket.onopen = () => {
-      console.log('✅ WebSocket connected');
-      setIsConnected(true);
-      setWs(websocket);
-    };
+    console.log('✅ Chats: Setting up message subscriptions on shared WebSocket');
 
-    websocket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('📨 Received WebSocket message:', data);
+    // Reset room tracking when connection is established
+    currentRoomRef.current = null;
+    joinedRoomsRef.current = new Set();
 
-        if (data.type === 'chat_message') {
-          // New message received - add to messages if in the same room
-          // The backend sends the room name in the data, so we can just check if we're in that room
-          const newMsg: Message = {
-            message_id: data.MessageID || data.message_id,
-            from: data.from,
-            to: data.to,
-            content: data.content,
-            timestamp: data.TimeStamp || data.timestamp,
-            seen: false,
-          };
+    // Subscribe to chat_message events
+    const unsubChatMessage = subscribe('chat_message', (data) => {
+      console.log('💬 New chat_message received:', data);
 
-          // Add to messages if we're in the same room (works for both group and private)
-          setMessages(prev => [...prev, newMsg]);
-          setLoadingMessages(false);
+      const newMsg: Message = {
+        message_id: data.message_id || data.MessageID,
+        from: data.from || data.From,
+        to: data.to || data.To,
+        content: data.content || data.Content,
+        timestamp: data.timestamp || data.TimeStamp,
+        seen: false,
+      };
 
-          // Always reload chats list to update order and last message
-          loadChats();
-        } else if (data.type === 'history') {
-          // Chat history received when joining room
-          console.log('📜 Received chat history:', data.messages?.length || 0, 'messages');
-          if (data.messages && Array.isArray(data.messages)) {
-            const historyMessages: Message[] = data.messages.map((msg: any) => ({
-              message_id: msg.MessageID || msg.message_id,
-              from: msg.From || msg.from,
-              to: msg.To || msg.to,
-              content: msg.Content || msg.content,
-              timestamp: msg.TimeStamp || msg.timestamp,
-              seen: false,
-            }));
-            setMessages(historyMessages);
-          }
-          setLoadingMessages(false);
+      console.log('💬 Parsed message:', newMsg, 'currentRoom:', currentRoomRef.current);
+
+      // Add to messages (the backend only sends messages to room members)
+      setMessages(prev => {
+        const updated = [...prev, newMsg];
+        console.log('💬 Messages updated, new count:', updated.length);
+        return updated;
+      });
+      setLoadingMessages(false);
+
+      // Always reload chats list to update order and last message
+      loadChats();
+    });
+
+    // Subscribe to history events
+    const unsubHistory = subscribe('history', (data) => {
+      const historyRoom = data.room;
+      const messageCount = data.messages?.length || 0;
+      console.log('📜 Received chat history for room:', historyRoom, 'messages:', messageCount, 'currentRoom:', currentRoomRef.current);
+
+      // Only accept history if it's for the room we're currently viewing
+      if (data.messages && Array.isArray(data.messages)) {
+        // Check if this history is for our current room
+        if (historyRoom && currentRoomRef.current && historyRoom !== currentRoomRef.current) {
+          console.log('⚠️ Ignoring history for different room:', historyRoom, 'vs current:', currentRoomRef.current);
+          return;
         }
-      } catch (err) {
-        console.error('Error parsing WebSocket message:', err);
+
+        const historyMessages: Message[] = data.messages.map((msg: any) => ({
+          message_id: msg.message_id || msg.MessageID,
+          from: msg.from || msg.From,
+          to: msg.to || msg.To,
+          content: msg.content || msg.Content,
+          timestamp: msg.timestamp || msg.TimeStamp,
+          seen: false,
+        }));
+        console.log('✅ Setting', historyMessages.length, 'history messages');
+        setMessages(historyMessages);
+      } else {
+        console.log('⚠️ History response has no messages array');
+        setMessages([]);
       }
-    };
-
-    websocket.onclose = () => {
-      console.log('❌ WebSocket disconnected');
-      setIsConnected(false);
-    };
-
-    websocket.onerror = () => {
-      console.log('⚠️ WebSocket connection error (this is normal during initial connection)');
-      // WebSocket errors are typically network-related and handled by onclose
-    };
-
-    setWs(websocket);
+      setLoadingMessages(false);
+    });
 
     return () => {
-      console.log('🔌 Closing WebSocket connection');
-      websocket.close();
+      console.log('🔌 Chats: Cleaning up message subscriptions');
+      unsubChatMessage();
+      unsubHistory();
     };
-  }, []);
+  }, [isConnected, subscribe]);
 
   // Load chats when page loads and when WebSocket connects
   useEffect(() => {
@@ -286,29 +293,9 @@ export default function ChatsPage() {
       ];
       setCombinedChats(combined);
 
-      // Join all rooms for real-time notifications
-      if (ws && isConnected) {
-        groupData.forEach(chat => {
-          const joinMessage = {
-            type: 'join_room',
-            room: `group_${chat.id}`,
-          };
-          console.log('🚪 Joining group room:', `group_${chat.id}`);
-          ws.send(JSON.stringify(joinMessage));
-        });
-
-        // Join private chat rooms
-        privateData.forEach(chat => {
-          const currentUserId = currentUser?.id || 0;
-          const room = `private_${Math.min(currentUserId, chat.user_id)}_${Math.max(currentUserId, chat.user_id)}`;
-          const joinMessage = {
-            type: 'join_room',
-            room: room,
-          };
-          console.log('🚪 Joining private room:', room);
-          ws.send(JSON.stringify(joinMessage));
-        });
-      }
+      // Note: We don't join all rooms here anymore to avoid triggering
+      // history responses before a chat is selected. Rooms are joined
+      // when a chat is explicitly selected in the room selection useEffect.
     } catch (err) {
       setError('Failed to load chats');
       console.error('Load chats error:', err);
@@ -319,53 +306,71 @@ export default function ChatsPage() {
 
   // Update current room and load messages when selecting a chat
   useEffect(() => {
-    if (!ws || !isConnected) return;
-
-    if (selectedChatId && selectedChatType) {
-      let roomName: string;
-
-      if (selectedChatType === 'group') {
-        roomName = `group_${selectedChatId}`;
-      } else {
-        // Private chat: room format is private_{lower_id}_{higher_id}
-        const currentUserId = currentUser?.id || 0;
-        const user1 = Math.min(currentUserId, selectedChatId);
-        const user2 = Math.max(currentUserId, selectedChatId);
-        roomName = `private_${user1}_${user2}`;
-      }
-
-      currentRoomRef.current = roomName;
-
-      // Request chat history for this room
-      const joinMessage = {
-        type: 'join_room',
-        room: roomName,
-      };
-
-      // Check WebSocket readyState before sending
-      if (ws.readyState === WebSocket.OPEN) {
-        console.log('📜 Requesting history for room:', roomName);
-        ws.send(JSON.stringify(joinMessage));
-
-        // Clear messages, they will be loaded from WebSocket history
-        setMessages([]);
-        setLoadingMessages(true);
-
-        // Set a timeout to stop loading if no history comes
-        setTimeout(() => {
-          setLoadingMessages(false);
-        }, 2000);
-      } else {
-        console.log('⏳ WebSocket not ready, waiting for connection...');
-        // Set loading state, messages will be loaded when connection is established
-        setMessages([]);
-        setLoadingMessages(true);
-      }
-    } else {
+    // Early return if no chat selected
+    if (!selectedChatId || !selectedChatType) {
       currentRoomRef.current = null;
       setMessages([]);
+      return;
     }
-  }, [selectedChatId, selectedChatType, ws, isConnected, currentUser]);
+
+    // Compute the room name
+    let roomName: string;
+    if (selectedChatType === 'group') {
+      roomName = `group_${selectedChatId}`;
+    } else {
+      // Private chat: room format is private_{lower_id}_{higher_id}
+      const currentUserId = currentUser?.id || 0;
+      // Don't proceed if we don't have currentUser for private chats
+      if (!currentUserId) {
+        console.log('⏳ Waiting for currentUser before joining private chat room');
+        return;
+      }
+      const user1 = Math.min(currentUserId, selectedChatId);
+      const user2 = Math.max(currentUserId, selectedChatId);
+      roomName = `private_${user1}_${user2}`;
+    }
+
+    // Update current room ref (for message handler to know which room we're viewing)
+    const previousRoom = currentRoomRef.current;
+    currentRoomRef.current = roomName;
+
+    // Skip joining if we've already joined this room in this session
+    if (joinedRoomsRef.current.has(roomName)) {
+      console.log('📋 Already joined room:', roomName, '- not re-joining');
+      // If we're switching back to a previously joined room, we might need to re-request history
+      // but for now, just don't clear messages
+      return;
+    }
+
+    // Check if WebSocket is ready to send
+    if (!isConnected) {
+      console.log('⏳ WebSocket not ready, will join room when connected');
+      return;
+    }
+
+    console.log('📜 Joining room:', roomName, '(previous:', previousRoom, ')');
+
+    // Mark this room as joined
+    joinedRoomsRef.current.add(roomName);
+
+    // Request chat history for this room
+    wsSendMessage({
+      type: 'join_room',
+      room: roomName,
+    });
+    console.log('✅ Join room message sent for:', roomName);
+
+    // Clear messages only when actually joining a NEW room
+    setMessages([]);
+    setLoadingMessages(true);
+
+    // Set a timeout to stop loading if no history comes
+    const timeoutId = setTimeout(() => {
+      setLoadingMessages(false);
+    }, 3000);
+
+    return () => clearTimeout(timeoutId);
+  }, [selectedChatId, selectedChatType, isConnected, currentUser, wsSendMessage]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -374,7 +379,7 @@ export default function ChatsPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedChatId || !newMessage.trim() || sending || !ws || !isConnected) return;
+    if (!selectedChatId || !newMessage.trim() || sending || !isConnected) return;
 
     try {
       setSending(true);
@@ -400,7 +405,7 @@ export default function ChatsPage() {
       };
 
       console.log('📤 Sending message via WebSocket:', message);
-      ws.send(JSON.stringify(message));
+      wsSendMessage(message);
 
       setNewMessage('');
     } catch (err) {
@@ -833,15 +838,20 @@ export default function ChatsPage() {
                   </div>
                 ) : (
                   // Combine messages and posts, sorted by timestamp
-                  [...messages.map(msg => ({ ...msg, itemType: 'message' as const })),
+                  [...messages.map((msg, idx) => ({ ...msg, itemType: 'message' as const, _key: `msg-${msg.message_id || idx}` })),
                    ...(selectedChat?.chatType === 'group' ? groupPosts.map(post => ({
                      ...post,
                      itemType: 'post' as const,
-                     timestamp: post.created_at
+                     timestamp: post.created_at,
+                     _key: `post-${post.id}`
                    })) : [])
                   ]
-                  .sort((a, b) => new Date(a.timestamp || a.created_at).getTime() - new Date(b.timestamp || b.created_at).getTime())
-                  .map((item, index) => {
+                  .sort((a, b) => {
+                    const timeA = new Date(a.timestamp || a.created_at || 0).getTime();
+                    const timeB = new Date(b.timestamp || b.created_at || 0).getTime();
+                    return timeA - timeB;
+                  })
+                  .map((item) => {
                     // Handle Post items
                     if (item.itemType === 'post') {
                       const post = item as any;
@@ -932,7 +942,7 @@ export default function ChatsPage() {
 
                     return (
                       <div
-                        key={msg.message_id || index}
+                        key={item._key}
                         className={`flex gap-3 items-start ${isCurrentUser ? 'flex-row-reverse' : 'flex-row'}`}
                       >
                         <Avatar

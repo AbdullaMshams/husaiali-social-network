@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { WebSocketProvider } from '@/contexts/WebSocketContext';
 import ThemeToggleButton from '@/components/ThemeToggleButton';
 import NotificationWrapper from '@/components/NotificationWrapper';
 import "./globals.css";
@@ -32,10 +33,12 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <ThemeProvider>
           <AuthProvider>
-            <NotificationWrapper>
-              {children}
-            </NotificationWrapper>
-            <ThemeToggleButton />
+            <WebSocketProvider>
+              <NotificationWrapper>
+                {children}
+              </NotificationWrapper>
+              <ThemeToggleButton />
+            </WebSocketProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
