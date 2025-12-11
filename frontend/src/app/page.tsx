@@ -14,8 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { toast } from 'sonner';
 import LandingPage from '@/components/AuthPage/LandingPage';
 import CreatePostDialog from '@/components/CreatePostDialog';
-import { ThumbsUp, ThumbsDown, MessageCircle, X } from 'lucide-react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { ThumbsUp, ThumbsDown, MessageCircle } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/avatar';
 import HomeNavbar from '@/components/HomeNavbar';
 
@@ -63,7 +62,6 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [createPostOpen, setCreatePostOpen] = useState(false);
-  const [imagePreview, setImagePreview] = useState<{ url: string; postId: number } | null>(null);
 
   // Recent chats state
   const [recentChats, setRecentChats] = useState<CombinedChat[]>([]);
@@ -452,10 +450,7 @@ export default function HomePage() {
 
                       {/* Post Image */}
                       {post.image_path && (
-                        <div 
-                          className="rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)] cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => setImagePreview({ url: `${BACKEND}${post.image_path}`, postId: post.id })}
-                        >
+                        <div className="rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)]">
                           <img
                             src={`${BACKEND}${post.image_path}`}
                             alt="post content"
@@ -698,26 +693,6 @@ export default function HomePage() {
             onPostCreated={handlePostCreated}
           />
 
-          {/* Image Preview Dialog */}
-          <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
-            <DialogContent className="max-w-4xl border-4 border-[var(--border)] bg-[var(--foreground)] p-0">
-              {imagePreview && (
-                <div className="relative">
-                  <button
-                    onClick={() => setImagePreview(null)}
-                    className="absolute top-4 right-4 z-10 w-10 h-10 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base flex items-center justify-center hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                  <img
-                    src={imagePreview.url}
-                    alt="Post preview"
-                    className="w-full h-auto max-h-[80vh] object-contain"
-                  />
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
         </SidebarInset>
       </SidebarProvider>
     );

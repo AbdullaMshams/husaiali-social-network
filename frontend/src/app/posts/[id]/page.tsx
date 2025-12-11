@@ -7,11 +7,10 @@ import AppSidebar from '@/components/AppSidebar';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ThumbsUp, ThumbsDown, ArrowLeft, X } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { getAvatarUrl } from '@/lib/avatar';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 type Visibility = 'public' | 'followers' | 'private';
 
@@ -60,7 +59,7 @@ export default function PostDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [reacting, setReacting] = useState(false);
 
   useEffect(() => {
     if (!postId) {
@@ -166,34 +165,19 @@ export default function PostDetailPage() {
   }
 
   async function reactToPost(reaction: "like" | "dislike" | "none") {
-    if (!post) return;
+    if (!post || !postId) {
+      console.error('Cannot react: post or postId is missing', { post: !!post, postId });
+      return;
+    }
     
-    setPost((prev) => {
-      if (!prev) return prev;
-      let likes = prev.likes_count ?? 0;
-      let dislikes = prev.dislikes_count ?? 0;
-      const prevReaction = prev.viewer_reaction ?? "";
+    if (reacting) {
+      console.log('Already reacting, ignoring click');
+      return;
+    }
 
-      if (prevReaction === "like") likes -= 1;
-      if (prevReaction === "dislike") dislikes -= 1;
-
-      let nextReaction: Post["viewer_reaction"] = "";
-      if (reaction === "like") {
-        likes += 1;
-        nextReaction = "like";
-      } else if (reaction === "dislike") {
-        dislikes += 1;
-        nextReaction = "dislike";
-      }
-
-      return {
-        ...prev,
-        likes_count: likes,
-        dislikes_count: dislikes,
-        viewer_reaction: nextReaction,
-      };
-    });
-
+    console.log('Reacting to post:', { postId, reaction });
+    setReacting(true);
+    
     try {
       const res = await fetch(`${BACKEND}/api/posts/${postId}/reactions`, {
         method: "POST",
@@ -201,27 +185,73 @@ export default function PostDetailPage() {
         credentials: "include",
         body: JSON.stringify({ reaction }),
       });
-      if (!res.ok) throw new Error(`Reaction error: ${res.status}`);
       
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('Reaction API error:', res.status, errorText);
+        throw new Error(`Reaction error: ${res.status} - ${errorText}`);
+      }
+      
+      // The backend returns the updated post, but we'll reload to ensure consistency
       // Reload post to get updated counts and reaction state from backend
       const updatedRes = await fetch(`${BACKEND}/api/posts/${postId}`, {
         method: 'GET',
         credentials: 'include',
       });
+      
       if (updatedRes.ok) {
         const updatedData: Post = await updatedRes.json();
+        
+        // Preserve user info from current post if not in updated data
+        const userInfo = updatedData.user || post.user;
+        
+        // If user info is missing, fetch it
+        let finalUserInfo = userInfo;
+        if (!finalUserInfo && updatedData.user_id) {
+          try {
+            const userRes = await fetch(`${BACKEND}/api/users/profile/${updatedData.user_id}`, {
+              method: 'GET',
+              credentials: 'include',
+            });
+            if (userRes.ok) {
+              const userData = await userRes.json();
+              finalUserInfo = {
+                id: userData.profile.id,
+                first_name: userData.profile.firstName,
+                last_name: userData.profile.lastName,
+                nickname: userData.profile.nickname || undefined,
+                avatar: userData.profile.avatarPath || undefined,
+              };
+            }
+          } catch (err) {
+            console.error('Failed to load user info:', err);
+            // Fallback to existing user info
+            finalUserInfo = post.user;
+          }
+        }
+        
         setPost({
           ...updatedData,
+          user: finalUserInfo, // Preserve user info
           viewer_reaction: (updatedData.viewer_reaction === "like" || updatedData.viewer_reaction === "dislike") 
             ? updatedData.viewer_reaction 
             : "",
           likes_count: updatedData.likes_count ?? 0,
           dislikes_count: updatedData.dislikes_count ?? 0,
         });
+        console.log('Post updated successfully after reaction');
+      } else {
+        console.error('Failed to reload post after reaction:', updatedRes.status);
+        // Still reload the post even if the second fetch fails
+        await loadPost();
       }
     } catch (e: unknown) {
+      const errorMsg = e instanceof Error ? e.message : 'Unknown error';
+      console.error('Error reacting to post:', errorMsg, e);
       // Revert on error by reloading
-      loadPost();
+      await loadPost();
+    } finally {
+      setReacting(false);
     }
   }
 
@@ -378,10 +408,7 @@ export default function PostDetailPage() {
 
                       {/* Post Image */}
                       {post.image_path && (
-                        <div 
-                          className="rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)] cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => setImagePreview(`${BACKEND}${post.image_path}`)}
-                        >
+                        <div className="rounded-base border-2 border-[var(--border)] overflow-hidden shadow-[3px_3px_0px_0px_rgba(0,0,0,0.1)]">
                           <img
                             src={`${BACKEND}${post.image_path}`}
                             alt="post content"
@@ -405,12 +432,19 @@ export default function PostDetailPage() {
                         <div className="flex items-center gap-3">
                           {/* Like Button */}
                           <button
-                            onClick={() => reactToPost(post.viewer_reaction === "like" ? "none" : "like")}
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const newReaction = post.viewer_reaction === "like" ? "none" : "like";
+                              reactToPost(newReaction);
+                            }}
+                            disabled={reacting || !post}
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "like"
                                 ? 'bg-[var(--main)] text-[var(--background)]'
                                 : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
-                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
+                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0`}
                           >
                             <ThumbsUp className="w-4 h-4" />
                             <span>{post.likes_count ?? 0}</span>
@@ -418,12 +452,19 @@ export default function PostDetailPage() {
 
                           {/* Dislike Button */}
                           <button
-                            onClick={() => reactToPost(post.viewer_reaction === "dislike" ? "none" : "dislike")}
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const newReaction = post.viewer_reaction === "dislike" ? "none" : "dislike";
+                              reactToPost(newReaction);
+                            }}
+                            disabled={reacting || !post}
                             className={`flex items-center gap-2 px-3 py-2 border-2 border-[var(--border)] rounded-base font-heading text-sm transition-all ${
                               post.viewer_reaction === "dislike"
                                 ? 'bg-red-500 text-white'
                                 : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--secondary-background)]'
-                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none`}
+                            } hover:translate-x-0.5 hover:translate-y-0.5 shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] hover:shadow-none disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0`}
                           >
                             <ThumbsDown className="w-4 h-4" />
                             <span>{post.dislikes_count ?? 0}</span>
@@ -532,26 +573,6 @@ export default function PostDetailPage() {
               </div>
             </div>
 
-            {/* Image Preview Dialog */}
-            <Dialog open={!!imagePreview} onOpenChange={() => setImagePreview(null)}>
-              <DialogContent className="max-w-4xl border-4 border-[var(--border)] bg-[var(--foreground)] p-0">
-                {imagePreview && (
-                  <div className="relative">
-                    <button
-                      onClick={() => setImagePreview(null)}
-                      className="absolute top-4 right-4 z-10 w-10 h-10 bg-[var(--main)] text-[var(--background)] border-2 border-[var(--border)] rounded-base flex items-center justify-center hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)]"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                    <img
-                      src={imagePreview}
-                      alt="Post preview"
-                      className="w-full h-auto max-h-[80vh] object-contain"
-                    />
-                  </div>
-                )}
-              </DialogContent>
-            </Dialog>
           </div>
         </SidebarInset>
       </SidebarProvider>
