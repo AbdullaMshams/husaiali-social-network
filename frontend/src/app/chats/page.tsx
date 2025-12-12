@@ -1702,7 +1702,7 @@ export default function ChatsPage() {
                           </button>
                           <button
                             onClick={() => handleDeclineRequest(request.id)}
-                            className="px-4 py-2 bg-neutral text-neutral-foreground border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
+                            className="px-4 py-2 bg-[var(--foreground)] text-[var(--text)] border-2 border-border rounded-base font-heading hover:translate-x-0.5 hover:translate-y-0.5 transition-transform shadow-[3px_3px_0px_0px_rgba(0,0,0,0.3)] hover:shadow-none"
                           >
                             Decline
                           </button>

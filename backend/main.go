@@ -426,6 +426,39 @@ func main() {
 		HandleWS(w, r, db.DB)
 	})
 
+	// ========================================================================
+	// NOTIFICATION ROUTES
+	// ========================================================================
+	router.HandleFunc("/api/notifications", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodOptions:
+			controllers.HandleGetNotifications(db.DB)(w, r)
+		case http.MethodDelete:
+			controllers.HandleDeleteAllNotifications(db.DB)(w, r)
+		default:
+			http.Error(w, `{"error":"method not allowed"}`, http.StatusMethodNotAllowed)
+		}
+	})
+	router.HandleFunc("/api/notifications/unread-count", controllers.HandleGetUnreadCount(db.DB))
+	router.HandleFunc("/api/notifications/mark-all-read", controllers.HandleMarkAllRead(db.DB))
+	router.HandleFunc("/api/notifications/", func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/api/notifications/")
+
+		// Handle /api/notifications/:id/read
+		if strings.HasSuffix(path, "/read") {
+			controllers.HandleMarkNotificationRead(db.DB)(w, r)
+			return
+		}
+
+		// Handle DELETE /api/notifications/:id
+		if r.Method == http.MethodDelete {
+			controllers.HandleDeleteNotification(db.DB)(w, r)
+			return
+		}
+
+		http.NotFound(w, r)
+	})
+
 	// Event routes - handle /api/events/:id/respond and /api/events/:id/responders
 	router.HandleFunc("/api/events/", func(w http.ResponseWriter, r *http.Request) {
 		// Handle /respond paths

@@ -1,9 +1,12 @@
 # Backend Dockerfile - Multi-stage build for Go application
 # Stage 1: Build
-FROM golang:1.23-alpine AS builder
+FROM golang:alpine AS builder
 
 # Install build dependencies (needed for sqlite3)
 RUN apk add --no-cache gcc musl-dev
+
+# Allow Go toolchain to download newer versions if needed
+ENV GOTOOLCHAIN=auto
 
 # Set working directory
 WORKDIR /app

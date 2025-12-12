@@ -31,8 +31,11 @@ import {
   ChevronDown,
   MoreVertical,
   LogOut,
+  Bell,
   type LucideIcon,
 } from "lucide-react";
+import NotificationsDialog from "@/components/NotificationsDialog";
+import { getUnreadCount } from "@/lib/api/notifications";
 
 const API_BASE = "http://localhost:8082";
 
@@ -67,6 +70,8 @@ export default function AppSidebar() {
   const [mutualFriends, setMutualFriends] = useState<MutualFriend[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
   const [showAllFriends, setShowAllFriends] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const isCollapsed = state === "collapsed";
 
@@ -99,6 +104,23 @@ export default function AppSidebar() {
     }
     loadUser();
   }, []);
+
+  // Load unread notification count
+  useEffect(() => {
+    async function loadUnreadCount() {
+      if (!currentUser) return;
+      try {
+        const count = await getUnreadCount();
+        setUnreadCount(count);
+      } catch (err) {
+        console.error("Failed to load unread count:", err);
+      }
+    }
+    loadUnreadCount();
+    // Poll for new notifications every 30 seconds
+    const interval = setInterval(loadUnreadCount, 30000);
+    return () => clearInterval(interval);
+  }, [currentUser]);
 
   // Load mutual friends
   useEffect(() => {
@@ -144,6 +166,15 @@ export default function AppSidebar() {
 
   const handleLogout = () => {
     logout();
+  };
+
+  const handleNotificationsUpdate = async () => {
+    try {
+      const count = await getUnreadCount();
+      setUnreadCount(count);
+    } catch (err) {
+      console.error("Failed to update unread count:", err);
+    }
   };
 
   const displayedFriends = showAllFriends ? mutualFriends : mutualFriends.slice(0, 3);
@@ -204,6 +235,26 @@ export default function AppSidebar() {
                 </SidebarMenuItem>
               );
             })}
+            {/* Notifications Button */}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => setNotificationsOpen(true)}
+                tooltip={isCollapsed ? "Notifications" : undefined}
+                className="w-full justify-start gap-3 border-2 border-border rounded-base shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all bg-background text-[var(--text)] hover:bg-main hover:text-[var(--background)]"
+              >
+                <div className="relative">
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-heading rounded-full border-2 border-[var(--foreground)]">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </div>
+                {!isCollapsed && (
+                  <span className="font-base text-sm">Notifications</span>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
 
@@ -344,6 +395,13 @@ export default function AppSidebar() {
           </div>
         </div>
       </SidebarContent>
+
+      {/* Notifications Dialog */}
+      <NotificationsDialog
+        open={notificationsOpen}
+        onOpenChange={setNotificationsOpen}
+        onNotificationsUpdate={handleNotificationsUpdate}
+      />
     </Sidebar>
   );
 }
